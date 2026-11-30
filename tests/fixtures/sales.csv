@@ -1,0 +1,9 @@
+order_id,customer,product,sales,region,order_date,quantity
+1,Ahmed,Laptop,1500.0,Cairo,2026-01-05,1
+2,Sara,Keyboard,200.0,Giza,2026-01-07,2
+3,Omar,Mouse,100.0,Cairo,2026-01-09,1
+4,Mona,Monitor,800.0,Alexandria,2026-01-12,1
+5,Youssef,Headphones,300.0,Giza,2026-01-15,3
+6,Nour,Webcam,,Cairo,2026-01-18,1
+7,Ali,USB Hub,250.0,,2026-01-20,2
+8,Laila,Microphone,450.0,Alexandria,2026-01-22,1

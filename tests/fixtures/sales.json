@@ -1,0 +1,74 @@
+[
+    {
+        "order_id": 1,
+        "customer": "Ahmed",
+        "product": "Laptop",
+        "sales": 1500.0,
+        "region": "Cairo",
+        "order_date": "2026-01-05",
+        "quantity": 1
+    },
+    {
+        "order_id": 2,
+        "customer": "Sara",
+        "product": "Keyboard",
+        "sales": 200.0,
+        "region": "Giza",
+        "order_date": "2026-01-07",
+        "quantity": 2
+    },
+    {
+        "order_id": 3,
+        "customer": "Omar",
+        "product": "Mouse",
+        "sales": 100.0,
+        "region": "Cairo",
+        "order_date": "2026-01-09",
+        "quantity": 1
+    },
+    {
+        "order_id": 4,
+        "customer": "Mona",
+        "product": "Monitor",
+        "sales": 800.0,
+        "region": "Alexandria",
+        "order_date": "2026-01-12",
+        "quantity": 1
+    },
+    {
+        "order_id": 5,
+        "customer": "Youssef",
+        "product": "Headphones",
+        "sales": 300.0,
+        "region": "Giza",
+        "order_date": "2026-01-15",
+        "quantity": 3
+    },
+    {
+        "order_id": 6,
+        "customer": "Nour",
+        "product": "Webcam",
+        "sales": null,
+        "region": "Cairo",
+        "order_date": "2026-01-18",
+        "quantity": 1
+    },
+    {
+        "order_id": 7,
+        "customer": "Ali",
+        "product": "USB Hub",
+        "sales": 250.0,
+        "region": null,
+        "order_date": "2026-01-20",
+        "quantity": 2
+    },
+    {
+        "order_id": 8,
+        "customer": "Laila",
+        "product": "Microphone",
+        "sales": 450.0,
+        "region": "Alexandria",
+        "order_date": "2026-01-22",
+        "quantity": 1
+    }
+]
