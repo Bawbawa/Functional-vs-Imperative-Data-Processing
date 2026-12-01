@@ -19,37 +19,81 @@ The pipeline guides users through the data processing workflow, allowing them to
 ## Project Structure
 
 ```text
-data-pipeline/
-│
-├── README.md
-├── requirements.txt
-├── .gitignore
-│
-├── config/
-│   └── settings.py
-│
-├── functional/
-│   ├── fp_utils.py
-│   ├── prompts.py
-│   ├── loaders.py
-│   ├── output.py
-│   ├── schema.py
-│   ├── cleaning.py
-│   ├── transform.py
-│   ├── analysis.py
-│   ├── visualization.py
-│   ├── pipeline.py
-│   └── main.py
-│
-├── imperative/
-│   └── (same module structure)
-│
-├── tests/
-│   ├── fixtures/
-│   └── test_*.py
-│
-└── docs/
-    └── comparison.md
+C:.
+│   .gitignore
+│   Create_SQLiteDB.py
+│   README.md
+│   requirements.txt
+│   
+├───config
+│       settings.py
+│       
+├───docs
+│       comparison.md
+│       
+├───functional
+│   │   analysis.py
+│   │   fp_utils.py
+│   │   loaders.py
+│   │   main.py
+│   │   missing_values.py
+│   │   output.py
+│   │   pipeline.py
+│   │   prompts.py
+│   │   saver.py
+│   │   schema.py
+│   │   standardization.py
+│   │   transform.py
+│   │   visualization.py
+│   │   
+│   └───__pycache__
+│           loaders.cpython-314.pyc
+│           missing_values.cpython-314.pyc
+│           output.cpython-314.pyc
+│           prompts.cpython-314.pyc
+│           saver.cpython-314.pyc
+│           schema.cpython-314.pyc
+│           standardization.cpython-314.pyc
+│           
+├───imperative
+│   │   analysis.py
+│   │   fp_utils.py
+│   │   loaders.py
+│   │   main.py
+│   │   missing_values.py
+│   │   output.py
+│   │   pipeline.py
+│   │   prompts.py
+│   │   saver.py
+│   │   schema.py
+│   │   standardization.py
+│   │   transform.py
+│   │   visualization.py
+│   │   
+│   └───__pycache__
+│           loaders.cpython-314.pyc
+│           main.cpython-314.pyc
+│           missing_values.cpython-314.pyc
+│           output.cpython-314.pyc
+│           prompts.cpython-314.pyc
+│           saver.cpython-314.pyc
+│           schema.cpython-314.pyc
+│           standardization.cpython-314.pyc
+│           
+└───tests
+    │   test.py
+    │   test_functional-vs-imperative-standardization.py
+    │   test_missing-values.py
+    │   test_standardization.py
+    │   
+    ├───fixtures
+    │       sales.csv
+    │       sales.db
+    │       sales.json
+    │       
+    └───__pycache__
+            test_functional-vs-imperative-standardization.cpython-314.pyc
+            test_standardization.cpython-314.pyc
 ```
 
 ## Implementation
