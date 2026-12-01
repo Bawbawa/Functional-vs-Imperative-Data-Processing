@@ -65,6 +65,21 @@ def confirm_dataset_contents():
 
 
 # ============================================================
+# STANDARDIZATION MENU
+# ============================================================
+
+def confirm_standardization():
+    print("\n========== Data Standardization ==========")
+    print("The following operations will be performed:")
+    print("1. Standardize column names")
+    print("2. Infer data types")
+    print("3. Standardize date columns")
+    print("4. Standardize numerical precision")
+
+    return _yes_no("\nWould you like to standardize the dataset? (Y/N): ")
+
+
+# ============================================================
 # MISSING DATA MENU
 # ============================================================
 

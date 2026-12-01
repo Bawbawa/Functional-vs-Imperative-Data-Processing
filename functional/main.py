@@ -5,7 +5,8 @@ try:
         get_dataset_path, confirm_format, select_sqlite_table, confirm_table,
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
-        confirm_configuration, select_after_rejection, confirm_save
+        confirm_configuration, select_after_rejection, confirm_save,
+        confirm_standardization
     )
     from .schema import validate_path, detect_format
     from .loaders import get_sqlite_tables, load_dataset
@@ -23,13 +24,15 @@ try:
         apply_column_strategies,
     )
     from .saver import build_output_path, save_dataset
+    from .standardization import standardize_dataset
 
 except ImportError:
     from prompts import (
         get_dataset_path, confirm_format, select_sqlite_table, confirm_table,
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
-        confirm_configuration, select_after_rejection, confirm_save
+        confirm_configuration, select_after_rejection, confirm_save,
+        confirm_standardization
     )
     from schema import validate_path, detect_format
     from loaders import get_sqlite_tables, load_dataset
@@ -47,6 +50,7 @@ except ImportError:
         apply_column_strategies,
     )
     from saver import build_output_path, save_dataset
+    from standardization import standardize_dataset
 
 def configure_and_process(dataset):
     """Coordinate prompts and invoke the pure processing functions."""
@@ -160,6 +164,20 @@ def main():
 
             original_dataset = dataset.copy(deep=True)
 
+            # ==========================================
+            # DATA STANDARDIZATION
+            # ==========================================
+
+            if confirm_standardization():
+                dataset = standardize_dataset(dataset)
+                print("\nData standardization completed!")
+
+                print("\n========== Standardized Dataset ==========")
+                display_preview(dataset)
+
+            else:
+                print("\nData standardization skipped.")
+
             initial_report = analyze_missing_values(dataset)
             display_missing_values(initial_report)
 
@@ -173,15 +191,20 @@ def main():
                 dataset = processed
 
                 print("\nMissing data handling completed!")
-                display_missing_values(analyze_missing_values(dataset))
 
             else:
                 print("\nNo missing values found. No handling required.")
 
-            display_affected_data(original_dataset, dataset)
+            # ==========================================
+            # PREVIEW AFTER MISSING DATA HANDLING
+            # ==========================================
 
-            print("\n========== Processed Dataset ==========")
+            print("\n========== Dataset After Missing Data Handling ==========")
             display_preview(dataset)
+
+            display_missing_values(analyze_missing_values(dataset))
+
+            display_affected_data(original_dataset, dataset)
 
             # Generate a separate output path.
             output_path = build_output_path(dataset_path)

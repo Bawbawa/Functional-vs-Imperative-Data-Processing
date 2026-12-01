@@ -1,9 +1,9 @@
-order_id,customer,product,sales,region,order_date,quantity
-1,Ahmed,Laptop,1500.0,Cairo,2026-01-05,1
-2,Sara,Keyboard,200.0,Giza,2026-01-07,2
-3,Omar,Mouse,100.0,Cairo,2026-01-09,1
-4,Mona,Monitor,800.0,Alexandria,2026-01-12,1
-5,Youssef,Headphones,300.0,Giza,2026-01-15,3
-6,Nour,Webcam,,Cairo,2026-01-18,1
-7,Ali,USB Hub,250.0,,2026-01-20,2
-8,Laila,Microphone,450.0,Alexandria,2026-01-22,1
+Order ID,CUSTOMER, Product Name , SALES ,Region,Order Date,QUANTITY
+1, Ahmed ,Laptop,1500.567,Cairo,05/01/2026,1
+2,SARA,Keyboard,200.999,Giza,January 7 2026,2
+3,omar,Mouse,100.456,Cairo,2026/01/09,1
+4, Mona ,Monitor,800.789,Alexandria,12-01-2026,1
+5,Youssef,Headphones,300.123,Giza,"Jan 15, 2026",3
+6,Nour,Webcam,,Cairo,18/01/2026,1
+7,ALI,USB Hub,250.678,,2026-01-20,2
+8,Laila,Microphone,450.999,Alexandria,"January 22, 2026",1
