@@ -35,6 +35,17 @@ def infer_column_types(df):
 def standardize_data_types(df):
     return infer_column_types(df)
 
+def standardize_text_values(df):
+    """
+    Standardize text values by removing surrounding whitespace
+    and converting them to lowercase.
+    """
+
+    return df.assign(**{
+        col: df[col].str.strip().str.lower()
+        for col in df.select_dtypes(include=["object", "string"]).columns
+    })
+
 
 def standardize_dates(df):
     """
@@ -73,4 +84,5 @@ def standardize_dataset(df):
         .pipe(standardize_data_types)
         .pipe(standardize_dates)
         .pipe(standardize_numeric_precision)
+        .pipe(standardize_text_values)
     )
