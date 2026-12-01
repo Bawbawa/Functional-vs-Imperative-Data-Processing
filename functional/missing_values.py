@@ -383,7 +383,14 @@ def fill_column(
 
     filled = replacement.fillna(value)
 
-    return dataset.assign(**{column: filled})
+    # DataFrame.assign(**{column: ...}) only accepts string keywords, so it
+    # fails for integer or other non-string labels (e.g. from
+    # pd.read_csv(header=None)). Assigning on a private copy keeps the
+    # function non-mutating for callers and works for any hashable label.
+    result = dataset.copy(deep=True)
+    result[column] = filled
+
+    return result
 
 
 # ============================================================
