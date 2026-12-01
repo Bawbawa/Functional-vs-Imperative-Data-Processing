@@ -329,3 +329,10 @@ def select_after_rejection():
             return choice
 
         print("Invalid choice. Please select 1 or 2.")
+
+
+def confirm_save(output_path):
+    """Ask the user whether to save the processed dataset."""
+    print("\n========== Save Processed Dataset ==========")
+    print(f"Output location: {output_path}")
+    return _yes_no("Save the processed dataset? (Y/N): ")

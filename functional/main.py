@@ -1,11 +1,11 @@
 """Thin interactive coordinator for the functional data-processing pipeline."""
-
+import sqlite3
 try:
     from .prompts import (
         get_dataset_path, confirm_format, select_sqlite_table, confirm_table,
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
-        confirm_configuration, select_after_rejection,
+        confirm_configuration, select_after_rejection, confirm_save
     )
     from .schema import validate_path, detect_format
     from .loaders import get_sqlite_tables, load_dataset
@@ -22,13 +22,14 @@ try:
         apply_global_action,
         apply_column_strategies,
     )
+    from .saver import build_output_path, save_dataset
 
 except ImportError:
     from prompts import (
         get_dataset_path, confirm_format, select_sqlite_table, confirm_table,
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
-        confirm_configuration, select_after_rejection,
+        confirm_configuration, select_after_rejection, confirm_save
     )
     from schema import validate_path, detect_format
     from loaders import get_sqlite_tables, load_dataset
@@ -45,7 +46,7 @@ except ImportError:
         apply_global_action,
         apply_column_strategies,
     )
-
+    from saver import build_output_path, save_dataset
 
 def configure_and_process(dataset):
     """Coordinate prompts and invoke the pure processing functions."""
@@ -116,16 +117,10 @@ def configure_and_process(dataset):
 
 
 def main():
-    """Run the interactive application; processing remains in pure functions."""
-
+    """Run the interactive application and save processed results."""
     while True:
-
         try:
-
-            dataset_path = validate_path(
-                get_dataset_path()
-            )
-
+            dataset_path = validate_path(get_dataset_path())
             file_format = detect_format(dataset_path)
 
             if not confirm_format(file_format):
@@ -135,7 +130,6 @@ def main():
             selected_table = None
 
             if file_format == "sqlite":
-
                 tables = get_sqlite_tables(dataset_path)
 
                 if not tables:
@@ -155,10 +149,7 @@ def main():
             )
 
             if dataset.empty:
-                print(
-                    "\nThe selected dataset contains no rows. "
-                    "Please choose another dataset."
-                )
+                print("\nThe selected dataset contains no rows. Please choose another dataset.")
                 continue
 
             display_preview(dataset)
@@ -170,11 +161,9 @@ def main():
             original_dataset = dataset.copy(deep=True)
 
             initial_report = analyze_missing_values(dataset)
-
             display_missing_values(initial_report)
 
             if initial_report["total_missing"]:
-
                 processed = configure_and_process(dataset)
 
                 if processed is None:
@@ -184,32 +173,39 @@ def main():
                 dataset = processed
 
                 print("\nMissing data handling completed!")
-
-                display_missing_values(
-                    analyze_missing_values(dataset)
-                )
+                display_missing_values(analyze_missing_values(dataset))
 
             else:
-                print(
-                    "\nNo missing values found. "
-                    "No handling required."
-                )
+                print("\nNo missing values found. No handling required.")
 
-            display_affected_data(
-                original_dataset,
-                dataset
-            )
+            display_affected_data(original_dataset, dataset)
 
             print("\n========== Processed Dataset ==========")
-
             display_preview(dataset)
 
-            print("\nDataset processing completed successfully!")
+            # Generate a separate output path.
+            output_path = build_output_path(dataset_path)
 
+            # Ask before writing the processed dataset.
+            if confirm_save(output_path):
+                saved_path = save_dataset(
+                    dataset,
+                    output_path,
+                    file_format,
+                    selected_table
+                )
+
+                print("\nDataset saved successfully!")
+                print(f"Saved location: {saved_path}")
+
+            else:
+                print("\nDataset was not saved.")
+                print("The original file remains unchanged.")
+
+            print("\nDataset processing completed successfully!")
             break
 
-        except (FileNotFoundError, ValueError) as error:
-
+        except (FileNotFoundError, ValueError, OSError, sqlite3.Error) as error:
             print(f"\nERROR: {error}")
             print("Please try again.")
 
