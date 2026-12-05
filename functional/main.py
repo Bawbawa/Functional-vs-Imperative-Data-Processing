@@ -6,7 +6,10 @@ try:
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
         confirm_configuration, select_after_rejection, confirm_save,
-        confirm_standardization
+        confirm_standardization, confirm_transformation, configure_filters,
+        configure_computed_columns, configure_aggregation,
+        display_transformation_spec, confirm_transformation_spec,
+        confirm_save_aggregation
     )
     from .schema import validate_path, detect_format
     from .loaders import get_sqlite_tables, load_dataset
@@ -14,6 +17,8 @@ try:
         display_preview,
         display_missing_values,
         display_affected_data,
+        display_transformation_report,
+        display_aggregation,
     )
     from .missing_values import (
         analyze_missing_values,
@@ -25,6 +30,10 @@ try:
     )
     from .saver import build_output_path, save_dataset
     from .standardization import standardize_dataset
+    from .transform import (
+        transform_dataset, compute_columns, parse_condition_value,
+        is_numeric_column,
+    )
 
 except ImportError:
     from prompts import (
@@ -32,7 +41,10 @@ except ImportError:
         confirm_dataset_contents, select_missing_strategy, select_global_action,
         configure_global_strategies, configure_columns, display_configuration,
         confirm_configuration, select_after_rejection, confirm_save,
-        confirm_standardization
+        confirm_standardization, confirm_transformation, configure_filters,
+        configure_computed_columns, configure_aggregation,
+        display_transformation_spec, confirm_transformation_spec,
+        confirm_save_aggregation
     )
     from schema import validate_path, detect_format
     from loaders import get_sqlite_tables, load_dataset
@@ -40,6 +52,8 @@ except ImportError:
         display_preview,
         display_missing_values,
         display_affected_data,
+        display_transformation_report,
+        display_aggregation,
     )
     from missing_values import (
         analyze_missing_values,
@@ -51,6 +65,10 @@ except ImportError:
     )
     from saver import build_output_path, save_dataset
     from standardization import standardize_dataset
+    from transform import (
+        transform_dataset, compute_columns, parse_condition_value,
+        is_numeric_column,
+    )
 
 def configure_and_process(dataset):
     """Coordinate prompts and invoke the pure processing functions."""
@@ -117,6 +135,44 @@ def configure_and_process(dataset):
             )
 
         if select_after_rejection() == "2":
+            return None
+
+
+def configure_transformation(dataset):
+    """
+    Collect a transformation specification through prompts, then run the
+    pure transformation stage. Returns (transformed, aggregated) or None.
+    """
+
+    while True:
+
+        filters = configure_filters(dataset, parse_condition_value)
+
+        computed_columns = configure_computed_columns(
+            dataset,
+            is_numeric_column
+        )
+
+        # Offer computed columns as aggregation targets as well.
+        aggregation = configure_aggregation(
+            compute_columns(dataset, computed_columns),
+            is_numeric_column
+        )
+
+        spec = {
+            "filters": filters,
+            "computed_columns": computed_columns,
+            "aggregation": aggregation,
+        }
+
+        display_transformation_spec(spec)
+
+        if confirm_transformation_spec():
+            return transform_dataset(dataset, spec)
+
+        print("\nTransformation not applied.")
+
+        if not confirm_transformation():
             return None
 
 
@@ -206,6 +262,34 @@ def main():
 
             display_affected_data(original_dataset, dataset)
 
+            # ==========================================
+            # DATA TRANSFORMATION
+            # ==========================================
+
+            aggregated = None
+
+            transformation = (
+                configure_transformation(dataset)
+                if confirm_transformation()
+                else None
+            )
+
+            if transformation is None:
+                print("\nData transformation skipped.")
+
+            else:
+                transformed, aggregated = transformation
+
+                display_transformation_report(dataset, transformed)
+
+                dataset = transformed
+
+                print("\n========== Transformed Dataset ==========")
+                display_preview(dataset)
+
+                if aggregated is not None:
+                    display_aggregation(aggregated)
+
             # Generate a separate output path.
             output_path = build_output_path(dataset_path)
 
@@ -224,6 +308,23 @@ def main():
             else:
                 print("\nDataset was not saved.")
                 print("The original file remains unchanged.")
+
+            if aggregated is not None:
+                aggregation_path = build_output_path(
+                    dataset_path,
+                    "aggregated"
+                )
+
+                if confirm_save_aggregation(aggregation_path):
+                    saved_path = save_dataset(
+                        aggregated,
+                        aggregation_path,
+                        file_format,
+                        f"{selected_table}_aggregated" if selected_table else None
+                    )
+
+                    print("\nAggregated data saved successfully!")
+                    print(f"Saved location: {saved_path}")
 
             print("\nDataset processing completed successfully!")
             break

@@ -71,3 +71,44 @@ def display_affected_data(original, processed):
         print("No rows, columns, or values were changed.")
 
     print("===================================")
+
+
+def display_transformation_report(before, after):
+    """Report rows filtered out and columns added by the transformation."""
+
+    print("\n========== Transformation Report ==========")
+
+    removed_rows = before.index.difference(after.index)
+
+    added_columns = tuple(
+        column for column in after.columns
+        if column not in before.columns
+    )
+
+    print(f"Rows before: {len(before)}  |  Rows after: {len(after)}")
+
+    print(
+        f"Filtered-out rows: {(removed_rows + 1).tolist()}"
+        if len(removed_rows)
+        else "Filtered-out rows: none"
+    )
+
+    print(
+        f"Computed columns: {list(added_columns)}"
+        if added_columns
+        else "Computed columns: none"
+    )
+
+    print("===========================================")
+
+
+def display_aggregation(aggregated):
+    print("\n========== Aggregated Data ==========")
+
+    print(
+        aggregated.to_string(index=False)
+        if not aggregated.empty
+        else "No groups to aggregate."
+    )
+
+    print("=====================================")
