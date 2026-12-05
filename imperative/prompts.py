@@ -262,3 +262,258 @@ def confirm_save(output_path):
     print("\n========== Save Processed Dataset ==========")
     print(f"Output location: {output_path}")
     return _yes_no("Save the processed dataset? (Y/N): ")
+
+
+# ============================================================
+# DATA TRANSFORMATION MENU
+# ============================================================
+
+COMPARISON_SYMBOLS = [">", ">=", "<", "<=", "==", "!="]
+ARITHMETIC_SYMBOLS = ["+", "-", "*", "/"]
+AGGREGATIONS = ["sum", "mean", "count", "min", "max"]
+
+
+def confirm_transformation():
+    print("\n========== Data Transformation ==========")
+    print("1. Filter rows based on conditions (e.g. sales > 1000)")
+    print("2. Compute new columns (e.g. profit, sales growth)")
+    print("3. Aggregate data by key (e.g. total sales per region)")
+    return _yes_no("\nWould you like to transform the dataset? (Y/N): ")
+
+
+def _select_from(options, message, allow_none=False):
+    """Print numbered options and return the chosen one (or None)."""
+    number = 1
+    for option in options:
+        print(f"  {number}. {option}")
+        number += 1
+
+    if allow_none:
+        print("  0. None")
+
+    while True:
+        choice = input(message).strip()
+
+        if allow_none and choice == "0":
+            return None
+
+        if choice.isdigit():
+            position = int(choice)
+            if 1 <= position <= len(options):
+                return options[position - 1]
+
+        print("Invalid choice. Please select one of the listed numbers.")
+
+
+def _read_new_column_name(existing_columns):
+    while True:
+        name = input("Name of the new column: ").strip()
+        if not name:
+            print("Name cannot be empty.")
+        elif name in existing_columns:
+            print(f"Column '{name}' already exists.")
+        else:
+            return name
+
+
+def configure_filters(dataset, parse_value):
+    """
+    Collect filter conditions into a list.
+
+    `parse_value(series, raw)` converts typed text to the column's type.
+    """
+    conditions = []
+    columns = list(dataset.columns)
+
+    while True:
+        if conditions:
+            prompt = "\nAdd another filter condition? (Y/N): "
+        else:
+            prompt = "\nFilter rows by a condition? (Y/N): "
+
+        if not _yes_no(prompt):
+            break
+
+        print("\nSelect the column to filter on:")
+        column = _select_from(columns, "Column number: ")
+
+        print("\nSelect the comparison operator:")
+        symbol = _select_from(COMPARISON_SYMBOLS, "Operator number: ")
+
+        while True:
+            raw = input("Value to compare against: ").strip()
+            try:
+                value = parse_value(dataset[column], raw)
+                break
+            except ValueError:
+                print("Invalid value for this column. Please try again.")
+
+        conditions.append(
+            {"column": column, "operator": symbol, "value": value}
+        )
+
+    return conditions
+
+
+def configure_computed_columns(dataset, is_numeric):
+    """
+    Collect computed-column specifications into a list.
+
+    `is_numeric(series)` decides which columns can be used in arithmetic.
+    """
+    specs = []
+    columns = list(dataset.columns)
+    numeric_columns = []
+
+    for column in columns:
+        if is_numeric(dataset[column]):
+            numeric_columns.append(column)
+
+    if not numeric_columns:
+        print("\nNo numeric columns are available for computed columns.")
+        return specs
+
+    while True:
+        if specs:
+            prompt = "\nAdd another computed column? (Y/N): "
+        else:
+            prompt = "\nCompute a new column? (Y/N): "
+
+        if not _yes_no(prompt):
+            break
+
+        print("\nColumn types:")
+        print("  arithmetic: e.g. profit = sales - cost")
+        print("  growth: percentage change from the previous row")
+        kind = _select_from(["arithmetic", "growth"], "Select a type: ")
+
+        name = _read_new_column_name(columns)
+
+        if kind == "arithmetic":
+            print("\nLeft operand column:")
+            left = _select_from(numeric_columns, "Column number: ")
+
+            print("\nOperator:")
+            symbol = _select_from(ARITHMETIC_SYMBOLS, "Operator number: ")
+
+            print("\nRight operand column (0 to enter a constant number):")
+            right = _select_from(numeric_columns, "Column number: ", True)
+
+            while right is None:
+                try:
+                    right = float(input("Constant number: ").strip())
+                except ValueError:
+                    print("Please enter a valid number.")
+
+            spec = {
+                "type": "arithmetic",
+                "name": name,
+                "left": left,
+                "operator": symbol,
+                "right": right,
+            }
+        else:
+            print("\nColumn to measure growth of:")
+            column = _select_from(numeric_columns, "Column number: ")
+
+            print("\nOrder rows by (0 to keep the current order):")
+            order_by = _select_from(columns, "Column number: ", True)
+
+            print("\nCompute growth separately per group (0 for no grouping):")
+            group_by = _select_from(columns, "Column number: ", True)
+
+            spec = {
+                "type": "growth",
+                "name": name,
+                "column": column,
+                "order_by": order_by,
+                "group_by": group_by,
+            }
+
+        specs.append(spec)
+        columns.append(name)
+        numeric_columns.append(name)
+
+    return specs
+
+
+def configure_aggregation(dataset, is_numeric):
+    """Return {"group_by", "column", "function"} or None."""
+    if not _yes_no("\nAggregate data by a key column? (Y/N): "):
+        return None
+
+    columns = list(dataset.columns)
+
+    print("\nGroup by column:")
+    group_by = _select_from(columns, "Column number: ")
+
+    value_columns = []
+    for column in columns:
+        if column != group_by:
+            value_columns.append(column)
+
+    print("\nColumn to aggregate:")
+    column = _select_from(value_columns, "Column number: ")
+
+    if is_numeric(dataset[column]):
+        functions = AGGREGATIONS
+    else:
+        functions = ["count"]
+
+    print("\nAggregation function:")
+    function = _select_from(functions, "Function number: ")
+
+    return {"group_by": group_by, "column": column, "function": function}
+
+
+def display_transformation_spec(spec):
+    print("\n========== Transformation Summary ==========")
+
+    if spec["filters"]:
+        print("Filters:")
+        for condition in spec["filters"]:
+            print(
+                f"  {condition['column']} {condition['operator']} "
+                f"{condition['value']}"
+            )
+    else:
+        print("Filters: none")
+
+    if spec["computed_columns"]:
+        print("Computed columns:")
+        for item in spec["computed_columns"]:
+            if item["type"] == "arithmetic":
+                print(
+                    f"  {item['name']} = {item['left']} "
+                    f"{item['operator']} {item['right']}"
+                )
+            else:
+                order_by = item["order_by"] or "current"
+                group_by = item["group_by"] or "none"
+                print(
+                    f"  {item['name']} = growth of {item['column']} "
+                    f"(order: {order_by}, group: {group_by})"
+                )
+    else:
+        print("Computed columns: none")
+
+    aggregation = spec["aggregation"]
+    if aggregation:
+        print(
+            f"Aggregation: {aggregation['function']} of "
+            f"{aggregation['column']} by {aggregation['group_by']}"
+        )
+    else:
+        print("Aggregation: none")
+
+    print("-" * 44)
+
+
+def confirm_transformation_spec():
+    return _yes_no("Apply this transformation? (Y/N): ")
+
+
+def confirm_save_aggregation(output_path):
+    print("\n========== Save Aggregated Data ==========")
+    print(f"Output location: {output_path}")
+    return _yes_no("Save the aggregated data? (Y/N): ")

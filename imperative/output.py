@@ -124,3 +124,37 @@ def display_affected_data(original, processed):
             print(f"  Row index {index}, column '{column}': {value}")
     else:
         print("\nFilled missing values: None")
+
+
+def display_transformation_report(before, after):
+    """Report rows filtered out and columns added by the transformation."""
+    print("\n========== Transformation Report ==========")
+    print(f"Rows before: {len(before)}  |  Rows after: {len(after)}")
+
+    removed_rows = []
+    for index in before.index:
+        if index not in after.index:
+            removed_rows.append(index)
+
+    if removed_rows:
+        print(f"Filtered-out row indices: {removed_rows}")
+    else:
+        print("Filtered-out row indices: None")
+
+    added_columns = []
+    for column in after.columns:
+        if column not in before.columns:
+            added_columns.append(column)
+
+    if added_columns:
+        print(f"Computed columns: {added_columns}")
+    else:
+        print("Computed columns: None")
+
+
+def display_aggregation(aggregated):
+    print("\n========== Aggregated Data ==========")
+    if aggregated.empty:
+        print("No groups to aggregate.")
+    else:
+        print(aggregated.to_string(index=False))
