@@ -4,17 +4,21 @@ import sqlite3
 from pathlib import Path
 
 
-def build_output_path(source_path):
-    """Generate a unique output path next to the original file."""
+def build_output_path(source_path, label="processed"):
+    """Generate a unique output path next to the original file.
+
+    `label` names the output, e.g. sales_processed.csv or
+    sales_aggregated.csv.
+    """
     source = Path(source_path)
     output_path = source.with_name(
-        f"{source.stem}_processed{source.suffix}"
+        f"{source.stem}_{label}{source.suffix}"
     )
 
     counter = 2
     while output_path.exists():
         output_path = source.with_name(
-            f"{source.stem}_processed_{counter}{source.suffix}"
+            f"{source.stem}_{label}_{counter}{source.suffix}"
         )
         counter += 1
 
