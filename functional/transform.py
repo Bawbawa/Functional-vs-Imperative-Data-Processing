@@ -179,10 +179,13 @@ def add_growth_column(
     if not is_numeric_column(dataset[column]):
         raise ValueError(f"Growth requires a numeric column: '{column}'")
 
+    # Work on row positions so duplicate index labels are safe.
+    positional = dataset.reset_index(drop=True)
+
     ordered = (
-        dataset.sort_values(order_by, kind="stable")
+        positional.sort_values(order_by, kind="stable")
         if order_by
-        else dataset
+        else positional
     )
 
     values = ordered[column].astype("float64")
@@ -195,7 +198,7 @@ def add_growth_column(
 
     growth = values.div(previous).sub(1).mul(100).round(2)
 
-    return dataset.assign(**{name: growth.reindex(dataset.index)})
+    return dataset.assign(**{name: growth.sort_index().to_numpy()})
 
 
 _COLUMN_BUILDERS = {

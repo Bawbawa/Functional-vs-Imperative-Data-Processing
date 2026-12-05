@@ -109,13 +109,15 @@ def filter_rows(dataset, conditions):
                 f"Unsupported comparison operator: {condition['operator']}"
             )
 
+    # Rows are addressed by position so duplicate index labels are safe.
     rows_to_keep = []
 
-    for index in dataset.index:
+    for position in range(len(dataset)):
         keep_row = True
 
         for condition in conditions:
-            cell = dataset.at[index, condition["column"]]
+            column_position = dataset.columns.get_loc(condition["column"])
+            cell = dataset.iat[position, column_position]
 
             if pd.isna(cell):
                 keep_row = False
@@ -126,9 +128,9 @@ def filter_rows(dataset, conditions):
                 break
 
         if keep_row:
-            rows_to_keep.append(index)
+            rows_to_keep.append(position)
 
-    return dataset.loc[rows_to_keep].copy()
+    return dataset.iloc[rows_to_keep].copy()
 
 
 # ============================================================
@@ -197,16 +199,26 @@ def add_growth_column(dataset, name, column, order_by=None, group_by=None):
     if not is_numeric_column(dataset[column]):
         raise ValueError(f"Growth requires a numeric column: '{column}'")
 
+    # Rows are addressed by position so duplicate index labels are safe.
     if order_by:
-        visit_order = dataset.sort_values(order_by, kind="stable").index
+        visit_order = (
+            dataset.reset_index(drop=True)
+            .sort_values(order_by, kind="stable")
+            .index
+        )
     else:
-        visit_order = dataset.index
+        visit_order = range(len(dataset))
+
+    value_position = dataset.columns.get_loc(column)
+    group_position = None
+    if group_by:
+        group_position = dataset.columns.get_loc(group_by)
 
     previous_by_group = {}
-    growth_by_index = {}
+    growth_by_position = [math.nan] * len(dataset)
 
-    for index in visit_order:
-        value = dataset.at[index, column]
+    for position in visit_order:
+        value = dataset.iat[position, value_position]
 
         if pd.isna(value):
             current = math.nan
@@ -214,10 +226,9 @@ def add_growth_column(dataset, name, column, order_by=None, group_by=None):
             current = float(value)
 
         if group_by:
-            key = dataset.at[index, group_by]
+            key = dataset.iat[position, group_position]
 
             if pd.isna(key):
-                growth_by_index[index] = math.nan
                 continue
         else:
             key = None
@@ -227,16 +238,11 @@ def add_growth_column(dataset, name, column, order_by=None, group_by=None):
         else:
             growth = math.nan
 
-        growth_by_index[index] = growth
+        growth_by_position[position] = growth
         previous_by_group[key] = current
 
-    growth_values = []
-
-    for index in dataset.index:
-        growth_values.append(growth_by_index[index])
-
     dataset[name] = pd.Series(
-        growth_values, index=dataset.index, dtype="float64"
+        growth_by_position, index=dataset.index, dtype="float64"
     ).round(2)
 
     return dataset
@@ -300,8 +306,11 @@ def aggregate(dataset, group_by, column, function):
     minimums = {}
     maximums = {}
 
-    for index in dataset.index:
-        key = dataset.at[index, group_by]
+    key_position = dataset.columns.get_loc(group_by)
+    value_position = dataset.columns.get_loc(column)
+
+    for position in range(len(dataset)):
+        key = dataset.iat[position, key_position]
 
         if pd.isna(key):
             continue
@@ -312,7 +321,7 @@ def aggregate(dataset, group_by, column, function):
             minimums[key] = None
             maximums[key] = None
 
-        value = dataset.at[index, column]
+        value = dataset.iat[position, value_position]
 
         if pd.isna(value):
             continue

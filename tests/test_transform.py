@@ -298,6 +298,23 @@ def test_transform_on_standardized_fixture():
     pd.testing.assert_frame_equal(fp_summary, ip_summary, check_dtype=False)
 
 
+def test_duplicate_index_matches_between_paradigms():
+    dataset = sample_dataset()
+    dataset.index = [0, 0, 1, 1, 2, 2]
+
+    fp_rows, fp_summary = fp.transform_dataset(dataset, SPEC)
+    ip_rows, ip_summary = ip.transform_dataset(dataset, SPEC)
+
+    pd.testing.assert_frame_equal(fp_rows, ip_rows)
+    pd.testing.assert_frame_equal(fp_summary, ip_summary, check_dtype=False)
+
+    grouped = {**SPEC["computed_columns"][1], "group_by": "region"}
+    pd.testing.assert_frame_equal(
+        fp.compute_columns(dataset, [grouped]),
+        ip.compute_columns(dataset.copy(deep=True), [grouped]),
+    )
+
+
 @pytest.mark.parametrize("module", [fp, ip])
 def test_parse_condition_value(module):
     dataset = sample_dataset()
