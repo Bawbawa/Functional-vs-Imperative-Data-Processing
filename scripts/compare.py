@@ -1,12 +1,16 @@
 """Check both outputs agree, then measure processing time on the same input."""
 
 import argparse
-import importlib
 import json
+from pathlib import Path
 from statistics import median
 from time import perf_counter
 
 import pandas as pd
+
+from bootstrap import create_processing_style, create_repository
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
@@ -16,12 +20,12 @@ def main():
     args = parser.parse_args()
     if args.copies < 1 or args.repeats < 1:
         parser.error("copies and repeats must be positive")
-    data = pd.concat([pd.read_csv("tests/fixtures/sales.csv")] * args.copies, ignore_index=True)
-    with open("config/demo.json") as file:
-        spec = json.load(file)
+    sample = create_repository(_REPO_ROOT / "tests" / "fixtures" / "sales.csv").read()
+    data = pd.concat([sample] * args.copies, ignore_index=True)
+    spec = json.loads((_REPO_ROOT / "config" / "demo.json").read_text(encoding="utf-8"))
     results = {}
     for paradigm in ("functional", "imperative"):
-        run = importlib.import_module(f"{paradigm}.pipeline").run_pipeline
+        run = create_processing_style(paradigm).pipeline
         times = []
         for _ in range(args.repeats):
             start = perf_counter()
