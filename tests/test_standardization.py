@@ -1,71 +1,31 @@
+import importlib
+
 import pandas as pd
+import pytest
 
 
-from functional.standardization import (
-    standardize_column_names,
-    infer_column_types,
-    standardize_data_types,
-    standardize_dates,
-    standardize_numeric_precision,
-    standardize_dataset
-)
-
-
-# Sample dataset
-df = pd.DataFrame({
-    " Customer Name ": ["Alice", "Bob", "Charlie"],
-    "Age": [25, 30, 35],
-    "Salary": [1500.567, 2000.789, 1800.123],
-    "Registration Date": [
-        "2025-01-15",
-        "2025-02-20",
-        "2025-03-10"
-    ]
-})
-
-original_copy = df.copy(deep=True)
-
-# Test column names
-result = standardize_column_names(df)
-print("Standardized Columns:")
-print(result.columns.tolist())
-
-
-# Test type inference
-result = infer_column_types(df)
-print("\nInferred Types:")
-print(result.dtypes)
-
-
-# Test date conversion
-result = standardize_dates(
-    standardize_column_names(df)
-)
-print("\nStandardized Dates:")
-print(result.dtypes)
-
-
-# Test numerical precision
-result = standardize_numeric_precision(
-    infer_column_types(
-        standardize_column_names(df)
+@pytest.mark.parametrize("paradigm", ["functional", "imperative"])
+def test_standardization_values_and_input_preservation(paradigm):
+    standardize = importlib.import_module(f"{paradigm}.standardization").standardize_dataset
+    data = pd.DataFrame(
+        {
+            " Customer Name ": [" Alice ", "BOB"],
+            "Salary": [1.567, 2.789],
+            "Order Date": ["2026-02-01", "03/02/2026"],
+        }
     )
-)
-print("\nNumerical Precision:")
-print(result["salary"])
+    original = data.copy(deep=True)
+    result = standardize(data)
+    assert result.columns.tolist() == ["customer_name", "salary", "order_date"]
+    assert result["customer_name"].tolist() == ["alice", "bob"]
+    assert result["salary"].tolist() == [1.57, 2.79]
+    assert result["order_date"].tolist() == [pd.Timestamp("2026-02-01"), pd.Timestamp("2026-02-03")]
+    pd.testing.assert_frame_equal(data, original)
 
 
-# Test complete standardization
-result = standardize_dataset(df)
-print("\nComplete Standardization:")
-print(result)
-print(result.dtypes)
+def test_both_versions_standardize_fixture_identically():
+    from functional.standardization import standardize_dataset as functional
+    from imperative.standardization import standardize_dataset as imperative
 
-
-# Verify original DataFrame wasn't modified
-print("\nOriginal DataFrame:")
-print(df.columns.tolist())
-
-pd.testing.assert_frame_equal(df, original_copy)
-
-print("Immutability test passed!")
+    data = pd.read_csv("tests/fixtures/sales.csv")
+    pd.testing.assert_frame_equal(functional(data), imperative(data))

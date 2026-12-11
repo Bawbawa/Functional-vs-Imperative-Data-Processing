@@ -4,23 +4,31 @@ import pandas as pd
 import pytest
 
 from functional import transform as fp
-from imperative import transform as ip
 from functional.standardization import standardize_dataset
+from imperative import transform as ip
 
 
 def sample_dataset():
     """Return a fresh sales dataset with a missing value in each key column."""
-    return pd.DataFrame({
-        "region": ["Cairo", "Giza", "Cairo", "Alexandria", None, "Giza"],
-        "product": ["Laptop", "Mouse", "Monitor", "Laptop", "Mouse", "Desk"],
-        "sales": [1500.0, 100.0, 800.0, 2500.0, 300.0, None],
-        "cost": [1000.0, 60.0, 500.0, 2000.0, 150.0, 90.0],
-        "quantity": [1, 4, 2, 3, 5, 1],
-        "order_date": pd.to_datetime([
-            "2026-01-05", "2026-01-02", "2026-01-01",
-            "2026-01-04", "2026-01-03", "2026-01-06",
-        ]),
-    })
+    return pd.DataFrame(
+        {
+            "region": ["Cairo", "Giza", "Cairo", "Alexandria", None, "Giza"],
+            "product": ["Laptop", "Mouse", "Monitor", "Laptop", "Mouse", "Desk"],
+            "sales": [1500.0, 100.0, 800.0, 2500.0, 300.0, None],
+            "cost": [1000.0, 60.0, 500.0, 2000.0, 150.0, 90.0],
+            "quantity": [1, 4, 2, 3, 5, 1],
+            "order_date": pd.to_datetime(
+                [
+                    "2026-01-05",
+                    "2026-01-02",
+                    "2026-01-01",
+                    "2026-01-04",
+                    "2026-01-03",
+                    "2026-01-06",
+                ]
+            ),
+        }
+    )
 
 
 def run_both(function_name, *args):
@@ -34,6 +42,7 @@ def run_both(function_name, *args):
 # ============================================================
 # 1. FILTER ROWS
 # ============================================================
+
 
 def test_filter_single_condition_matches_sales_greater_than_1000():
     conditions = [{"column": "sales", "operator": ">", "value": 1000}]
@@ -85,9 +94,7 @@ def test_filter_without_conditions_keeps_every_row():
 @pytest.mark.parametrize("module", [fp, ip])
 def test_filter_rejects_unknown_column_and_operator(module):
     with pytest.raises(ValueError):
-        module.filter_rows(
-            sample_dataset(), [{"column": "x", "operator": ">", "value": 1}]
-        )
+        module.filter_rows(sample_dataset(), [{"column": "x", "operator": ">", "value": 1}])
 
     with pytest.raises(ValueError):
         module.filter_rows(
@@ -113,16 +120,18 @@ def test_imperative_column_steps_modify_input_in_place():
 # 2. COMPUTED COLUMNS
 # ============================================================
 
-@pytest.mark.parametrize("symbol, right", [
-    ("-", "cost"),
-    ("+", "cost"),
-    ("*", 1.14),
-    ("/", "quantity"),
-])
+
+@pytest.mark.parametrize(
+    "symbol, right",
+    [
+        ("-", "cost"),
+        ("+", "cost"),
+        ("*", 1.14),
+        ("/", "quantity"),
+    ],
+)
 def test_arithmetic_column(symbol, right):
-    fp_result, ip_result = run_both(
-        "add_arithmetic_column", "result", "sales", symbol, right
-    )
+    fp_result, ip_result = run_both("add_arithmetic_column", "result", "sales", symbol, right)
 
     pd.testing.assert_frame_equal(fp_result, ip_result)
     assert "result" in fp_result.columns
@@ -147,9 +156,7 @@ def test_growth_in_current_row_order():
 
 
 def test_growth_ordered_by_date():
-    fp_result, ip_result = run_both(
-        "add_growth_column", "sales_growth", "sales", "order_date"
-    )
+    fp_result, ip_result = run_both("add_growth_column", "sales_growth", "sales", "order_date")
 
     pd.testing.assert_frame_equal(fp_result, ip_result)
 
@@ -187,10 +194,8 @@ def test_growth_from_zero_matches_between_paradigms():
 
 def test_compute_columns_applies_specs_in_order():
     specs = [
-        {"type": "arithmetic", "name": "profit",
-         "left": "sales", "operator": "-", "right": "cost"},
-        {"type": "growth", "name": "profit_growth",
-         "column": "profit", "order_by": "order_date"},
+        {"type": "arithmetic", "name": "profit", "left": "sales", "operator": "-", "right": "cost"},
+        {"type": "growth", "name": "profit_growth", "column": "profit", "order_by": "order_date"},
     ]
 
     fp_result, ip_result = run_both("compute_columns", specs)
@@ -208,6 +213,7 @@ def test_growth_rejects_text_column(module):
 # ============================================================
 # 3. AGGREGATION
 # ============================================================
+
 
 @pytest.mark.parametrize("function", ["sum", "mean", "count", "min", "max"])
 def test_aggregate_matches_between_paradigms(function):
@@ -242,10 +248,8 @@ def test_aggregate_rejects_numeric_function_on_text(module):
 SPEC = {
     "filters": [{"column": "sales", "operator": ">=", "value": 300}],
     "computed_columns": [
-        {"type": "arithmetic", "name": "profit",
-         "left": "sales", "operator": "-", "right": "cost"},
-        {"type": "growth", "name": "sales_growth",
-         "column": "sales", "order_by": "order_date"},
+        {"type": "arithmetic", "name": "profit", "left": "sales", "operator": "-", "right": "cost"},
+        {"type": "growth", "name": "sales_growth", "column": "sales", "order_by": "order_date"},
     ],
     "aggregation": {"group_by": "region", "column": "profit", "function": "sum"},
 }
@@ -277,16 +281,22 @@ def test_transform_on_standardized_fixture():
     dataset = standardize_dataset(pd.read_csv("tests/fixtures/sales.csv"))
 
     spec = {
-        "filters": [{
-            "column": "sales",
-            "operator": ">",
-            "value": fp.parse_condition_value(dataset["sales"], "150"),
-        }],
+        "filters": [
+            {
+                "column": "sales",
+                "operator": ">",
+                "value": fp.parse_condition_value(dataset["sales"], "150"),
+            }
+        ],
         "computed_columns": [
-            {"type": "arithmetic", "name": "unit_price",
-             "left": "sales", "operator": "/", "right": "quantity"},
-            {"type": "growth", "name": "sales_growth",
-             "column": "sales", "order_by": "order_date"},
+            {
+                "type": "arithmetic",
+                "name": "unit_price",
+                "left": "sales",
+                "operator": "/",
+                "right": "quantity",
+            },
+            {"type": "growth", "name": "sales_growth", "column": "sales", "order_by": "order_date"},
         ],
         "aggregation": {"group_by": "region", "column": "sales", "function": "mean"},
     }
@@ -321,9 +331,9 @@ def test_parse_condition_value(module):
 
     assert module.parse_condition_value(dataset["sales"], "1000") == 1000.0
     assert module.parse_condition_value(dataset["region"], "Cairo") == "Cairo"
-    assert module.parse_condition_value(
-        dataset["order_date"], "05/01/2026"
-    ) == pd.Timestamp("2026-01-05")
+    assert module.parse_condition_value(dataset["order_date"], "05/01/2026") == pd.Timestamp(
+        "2026-01-05"
+    )
 
     with pytest.raises(ValueError):
         module.parse_condition_value(dataset["sales"], "abc")

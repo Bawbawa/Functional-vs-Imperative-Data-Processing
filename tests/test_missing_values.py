@@ -7,12 +7,14 @@ from imperative import missing_values as ip
 
 def sample_dataset():
     """Return a fresh dataset containing numerical and categorical nulls."""
-    return pd.DataFrame({
-        "sales": [10.0, 20.0, None, 40.0],
-        "quantity": [1, None, 3, 3],
-        "region": ["Cairo", None, "Giza", "Cairo"],
-        "category": ["A", "B", None, "B"],
-    })
+    return pd.DataFrame(
+        {
+            "sales": [10.0, 20.0, None, 40.0],
+            "quantity": [1, None, 3, 3],
+            "region": ["Cairo", None, "Giza", "Cairo"],
+            "category": ["A", "B", None, "B"],
+        }
+    )
 
 
 def assert_frames_equal(fp_result, ip_result):
@@ -23,6 +25,7 @@ def assert_frames_equal(fp_result, ip_result):
 # ============================================================
 # 1. MISSING VALUE ANALYSIS
 # ============================================================
+
 
 def test_analyze_missing_values():
     dataset = sample_dataset()
@@ -43,14 +46,13 @@ def test_analyze_missing_values():
 def test_analyze_missing_values_empty_dataframe():
     dataset = pd.DataFrame(columns=["sales", "region"])
 
-    assert fp.analyze_missing_values(dataset) == ip.analyze_missing_values(
-        dataset.copy(deep=True)
-    )
+    assert fp.analyze_missing_values(dataset) == ip.analyze_missing_values(dataset.copy(deep=True))
 
 
 # ============================================================
 # 2. COLUMN CLASSIFICATION
 # ============================================================
+
 
 @pytest.mark.parametrize(
     "series, expected",
@@ -59,8 +61,7 @@ def test_analyze_missing_values_empty_dataframe():
         (pd.Series([1.5, 2.5, None]), fp.NUMERICAL),
         (pd.Series(["A", "B", None]), fp.CATEGORICAL),
         (pd.Series([True, False, None]), fp.CATEGORICAL),
-        (pd.Series(pd.to_datetime(["2026-01-01", None, "2026-01-03"])),
-         fp.CATEGORICAL),
+        (pd.Series(pd.to_datetime(["2026-01-01", None, "2026-01-03"])), fp.CATEGORICAL),
     ],
 )
 def test_classify_column_type(series, expected):
@@ -80,10 +81,12 @@ def test_get_missing_columns_by_type():
 
 
 def test_get_missing_columns_by_type_without_missing_values():
-    dataset = pd.DataFrame({
-        "sales": [10, 20],
-        "region": ["Cairo", "Giza"],
-    })
+    dataset = pd.DataFrame(
+        {
+            "sales": [10, 20],
+            "region": ["Cairo", "Giza"],
+        }
+    )
 
     expected = {
         fp.NUMERICAL: (),
@@ -97,6 +100,7 @@ def test_get_missing_columns_by_type_without_missing_values():
 # ============================================================
 # 3. CONFIGURATION BUILDING
 # ============================================================
+
 
 def test_build_column_configuration():
     strategy_info = {
@@ -112,11 +116,11 @@ def test_build_column_configuration():
         }
     }
 
-    assert fp.build_column_configuration(
-        "sales", fp.NUMERICAL, strategy_info
-    ) == ip.build_column_configuration(
-        "sales", ip.NUMERICAL, strategy_info
-    ) == expected
+    assert (
+        fp.build_column_configuration("sales", fp.NUMERICAL, strategy_info)
+        == ip.build_column_configuration("sales", ip.NUMERICAL, strategy_info)
+        == expected
+    )
 
 
 def test_build_global_configuration():
@@ -151,14 +155,15 @@ def test_build_column_configurations():
         },
     }
 
-    assert fp.build_column_configurations(
+    assert fp.build_column_configurations(column_strategies) == ip.build_column_configurations(
         column_strategies
-    ) == ip.build_column_configurations(column_strategies)
+    )
 
 
 # ============================================================
 # 4. CONFIGURATION VALIDATION
 # ============================================================
+
 
 def test_validate_configuration_accepts_valid_configuration():
     dataset = sample_dataset()
@@ -182,9 +187,7 @@ def test_validate_configuration_accepts_valid_configuration():
     }
 
     assert fp.validate_configuration(dataset, configuration) is None
-    assert ip.validate_configuration(
-        dataset.copy(deep=True), configuration
-    ) is None
+    assert ip.validate_configuration(dataset.copy(deep=True), configuration) is None
 
 
 @pytest.mark.parametrize(
@@ -287,6 +290,7 @@ def test_validate_configuration_rejects_invalid_configuration(configuration):
 # 5. FILL VALUE CALCULATION
 # ============================================================
 
+
 @pytest.mark.parametrize(
     "series, column, strategy, custom_value",
     [
@@ -303,12 +307,8 @@ def test_validate_configuration_rejects_invalid_configuration(configuration):
 def test_fill_column_strategies(series, column, strategy, custom_value):
     dataset = pd.DataFrame({column: series})
 
-    fp_result = fp.fill_column(
-        dataset.copy(deep=True), column, strategy, custom_value
-    )
-    ip_result = ip.fill_column(
-        dataset.copy(deep=True), column, strategy, custom_value
-    )
+    fp_result = fp.fill_column(dataset.copy(deep=True), column, strategy, custom_value)
+    ip_result = ip.fill_column(dataset.copy(deep=True), column, strategy, custom_value)
 
     assert_frames_equal(fp_result, ip_result)
     assert not fp_result[column].isna().any()
@@ -336,13 +336,9 @@ def test_fill_column_changes_imperative_input():
     "column, strategy, custom_value",
     [
         ("missing_column", "mean", None),
-        ("sales", "mode", None),  # Invalid for numerical columns? mode is valid.
     ],
 )
 def test_fill_column_invalid_column(column, strategy, custom_value):
-    if column == "sales":
-        pytest.skip("Mode is a supported numerical strategy.")
-
     dataset = sample_dataset()
 
     with pytest.raises(ValueError):
@@ -396,6 +392,7 @@ def test_fill_column_rejects_mode_for_entirely_empty_column():
 # 6. BATCH COLUMN STRATEGY EXECUTION
 # ============================================================
 
+
 def test_apply_column_strategies_with_different_column_strategies():
     dataset = sample_dataset()
 
@@ -419,12 +416,8 @@ def test_apply_column_strategies_with_different_column_strategies():
         },
     }
 
-    fp_result = fp.apply_column_strategies(
-        dataset.copy(deep=True), configuration
-    )
-    ip_result = ip.apply_column_strategies(
-        dataset.copy(deep=True), configuration
-    )
+    fp_result = fp.apply_column_strategies(dataset.copy(deep=True), configuration)
+    ip_result = ip.apply_column_strategies(dataset.copy(deep=True), configuration)
 
     assert_frames_equal(fp_result, ip_result)
     assert not fp_result.isna().any().any()
@@ -440,14 +433,10 @@ def test_apply_column_strategies_rejects_incomplete_configuration():
     }
 
     with pytest.raises(ValueError):
-        fp.apply_column_strategies(
-            dataset.copy(deep=True), incomplete_configuration
-        )
+        fp.apply_column_strategies(dataset.copy(deep=True), incomplete_configuration)
 
     with pytest.raises(ValueError):
-        ip.apply_column_strategies(
-            dataset.copy(deep=True), incomplete_configuration
-        )
+        ip.apply_column_strategies(dataset.copy(deep=True), incomplete_configuration)
 
 
 def test_apply_column_strategies_input_mutation_difference():
@@ -477,6 +466,7 @@ def test_apply_column_strategies_input_mutation_difference():
 # 7. GLOBAL CONFIGURATION EXECUTION
 # ============================================================
 
+
 def test_apply_global_configuration():
     dataset = sample_dataset()
 
@@ -485,12 +475,8 @@ def test_apply_global_configuration():
         fp.CATEGORICAL: {"strategy": "mode"},
     }
 
-    fp_result = fp.apply_global_configuration(
-        dataset.copy(deep=True), strategies
-    )
-    ip_result = ip.apply_global_configuration(
-        dataset.copy(deep=True), strategies
-    )
+    fp_result = fp.apply_global_configuration(dataset.copy(deep=True), strategies)
+    ip_result = ip.apply_global_configuration(dataset.copy(deep=True), strategies)
 
     assert_frames_equal(fp_result, ip_result)
     assert not fp_result.isna().any().any()
@@ -510,12 +496,8 @@ def test_apply_global_configuration_with_custom_strategies():
         },
     }
 
-    fp_result = fp.apply_global_configuration(
-        dataset.copy(deep=True), strategies
-    )
-    ip_result = ip.apply_global_configuration(
-        dataset.copy(deep=True), strategies
-    )
+    fp_result = fp.apply_global_configuration(dataset.copy(deep=True), strategies)
+    ip_result = ip.apply_global_configuration(dataset.copy(deep=True), strategies)
 
     assert_frames_equal(fp_result, ip_result)
 
@@ -524,24 +506,23 @@ def test_apply_global_configuration_with_custom_strategies():
 # 8. GLOBAL ROW/COLUMN REMOVAL
 # ============================================================
 
+
 @pytest.mark.parametrize(
     "action",
     ["remove_rows", "remove_columns", "remove_empty_columns"],
 )
 def test_apply_global_action(action):
-    dataset = pd.DataFrame({
-        "sales": [10.0, None, 30.0],
-        "region": ["Cairo", "Giza", None],
-        "empty": [None, None, None],
-        "complete": [1, 2, 3],
-    })
+    dataset = pd.DataFrame(
+        {
+            "sales": [10.0, None, 30.0],
+            "region": ["Cairo", "Giza", None],
+            "empty": [None, None, None],
+            "complete": [1, 2, 3],
+        }
+    )
 
-    fp_result = fp.apply_global_action(
-        dataset.copy(deep=True), action
-    )
-    ip_result = ip.apply_global_action(
-        dataset.copy(deep=True), action
-    )
+    fp_result = fp.apply_global_action(dataset.copy(deep=True), action)
+    ip_result = ip.apply_global_action(dataset.copy(deep=True), action)
 
     assert_frames_equal(fp_result, ip_result)
 
@@ -557,10 +538,12 @@ def test_apply_global_action_rejects_unsupported_action():
 
 
 def test_apply_global_action_input_mutation_difference():
-    dataset = pd.DataFrame({
-        "sales": [10.0, None, 30.0],
-        "region": ["Cairo", "Giza", None],
-    })
+    dataset = pd.DataFrame(
+        {
+            "sales": [10.0, None, 30.0],
+            "region": ["Cairo", "Giza", None],
+        }
+    )
 
     fp_input = dataset.copy(deep=True)
     ip_input = dataset.copy(deep=True)
