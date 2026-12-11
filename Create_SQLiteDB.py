@@ -1,42 +1,23 @@
+"""Create a populated demo database from the sales CSV, only when invoked."""
+
+import argparse
 import sqlite3
+from pathlib import Path
 
-# Create database (if it doesn't exist)
-connection = sqlite3.connect("sales.db")
+import pandas as pd
 
-cursor = connection.cursor()
 
-# Create Customers table
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS Customers (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        email TEXT,
-        age INTEGER
-    )
-""")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", nargs="?", type=Path, default=Path("sales.db"))
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error("Output already exists; choose a new database path.")
+    source = Path(__file__).parent / "tests" / "fixtures" / "sales.csv"
+    with sqlite3.connect(args.output) as connection:
+        pd.read_csv(source).to_sql("sales", connection, index=False)
+    print(f"Created {args.output} with populated sales table.")
 
-# Create Orders table
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS Orders (
-        order_id INTEGER PRIMARY KEY,
-        customer_id INTEGER,
-        product TEXT,
-        price REAL,
-        FOREIGN KEY (customer_id) REFERENCES Customers(id)
-    )
-""")
 
-# Create Products table
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS Products (
-        product_id INTEGER PRIMARY KEY,
-        name TEXT,
-        price REAL,
-        stock INTEGER
-    )
-""")
-
-connection.commit()
-connection.close()
-
-print("Database created successfully!")
+if __name__ == "__main__":
+    main()
