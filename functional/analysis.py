@@ -3,7 +3,9 @@
 from math import sqrt
 from statistics import mean, median, variance
 
-from common.validation import numeric_pairs, numeric_values
+import pandas as pd
+
+from common.validation import numeric_pairs, numeric_values, trend_rows
 
 
 def _summary(values):
@@ -33,3 +35,10 @@ def correlation(dataset, left, right):
     dy = tuple(map(lambda y: y - mean_y, ys))
     denominator = sqrt(sum(x * x for x in dx) * sum(y * y for y in dy))
     return sum(x * y for x, y in zip(dx, dy)) / denominator if denominator else None
+
+
+def trend(dataset, date, column, frequency="M"):
+    """Chronological totals per day, month, or year; missing periods are omitted."""
+    rows = trend_rows(dataset, date, column, frequency)
+    frame = pd.DataFrame(rows, columns=["period", "total"])
+    return frame.groupby("period", as_index=False, sort=True)["total"].sum()
