@@ -1,9 +1,8 @@
 """Console interaction. Side effects are deliberately kept outside the FP core."""
 
-try:
-    from .missing_values import DATA_TYPES, NUMERICAL, CATEGORICAL
-except ImportError:
-    from missing_values import DATA_TYPES, NUMERICAL, CATEGORICAL
+NUMERICAL = "numerical"
+CATEGORICAL = "categorical"
+DATA_TYPES = (NUMERICAL, CATEGORICAL)
 
 
 def get_dataset_path():
@@ -27,22 +26,12 @@ def confirm_format(file_format):
 
 
 def select_sqlite_table(tables):
-
     if len(tables) == 1:
         print(f"\nOnly one table found: {tables[0]}")
         return tables[0]
-
     print("\nAvailable tables:")
-
-    tuple(
-        map(
-            lambda pair: print(f"[{pair[0]}] {pair[1]}"),
-            enumerate(tables, start=1)
-        )
-    )
-
+    tuple(map(lambda pair: print(f"[{pair[0]}] {pair[1]}"), enumerate(tables, start=1)))
     while True:
-
         try:
             choice = int(input("\nSelect a table by number: "))
 
@@ -64,9 +53,8 @@ def confirm_dataset_contents():
     return _yes_no("\nAre these contents correct? (Y/N): ")
 
 
-# ============================================================
 # STANDARDIZATION MENU
-# ============================================================
+
 
 def confirm_standardization():
     print("\n========== Data Standardization ==========")
@@ -75,22 +63,17 @@ def confirm_standardization():
     print("2. Infer data types")
     print("3. Standardize date columns")
     print("4. Standardize numerical precision")
-
     return _yes_no("\nWould you like to standardize the dataset? (Y/N): ")
 
 
-# ============================================================
 # MISSING DATA MENU
-# ============================================================
+
 
 def select_missing_strategy():
-
     print("\n========== Missing Data Handling ==========")
     print("1. Apply strategies globally (by data type)")
     print("2. Customize strategies by column")
-
     while True:
-
         choice = input("\nSelect an option (1-2): ").strip()
 
         if choice == "1":
@@ -103,23 +86,18 @@ def select_missing_strategy():
 
 
 def select_global_action():
-
     print("\n========== Global Missing Data Handling ==========")
-
     print("1. Remove rows containing missing values")
     print("2. Remove columns containing missing values")
     print("3. Remove entirely empty columns")
     print("4. Fill missing values")
-
     actions = {
         "1": "remove_rows",
         "2": "remove_columns",
         "3": "remove_empty_columns",
         "4": "fill",
     }
-
     while True:
-
         choice = input("\nSelect an option (1-4): ").strip()
 
         if choice in actions:
@@ -128,12 +106,10 @@ def select_global_action():
         print("Invalid choice. Please select a number between 1 and 4.")
 
 
-# ============================================================
 # STRATEGY SELECTION
-# ============================================================
+
 
 def _strategy_options(data_type):
-
     return (
         (
             ("1", "mean"),
@@ -152,7 +128,6 @@ def _strategy_options(data_type):
 
 
 def _select_strategy(data_type, heading):
-
     labels = {
         "mean": "Mean",
         "median": "Median",
@@ -161,24 +136,11 @@ def _select_strategy(data_type, heading):
         "unknown": "Unknown",
         "custom": "Custom value",
     }
-
     options = _strategy_options(data_type)
-
     print(f"\n========== {heading} ({data_type}) ==========")
-
-    tuple(
-        map(
-            lambda option: print(
-                f"{option[0]}. {labels[option[1]]}"
-            ),
-            options
-        )
-    )
-
+    tuple(map(lambda option: print(f"{option[0]}. {labels[option[1]]}"), options))
     choices = dict(options)
-
     while True:
-
         choice = input("Select a strategy: ").strip()
 
         if choice in choices:
@@ -188,19 +150,14 @@ def _select_strategy(data_type, heading):
 
 
 def _read_custom_value(label, data_type):
-
     while True:
-
-        value = input(
-            f"Enter custom value for '{label}': "
-        ).strip()
+        value = input(f"Enter custom value for '{label}': ").strip()
 
         if not value:
             print("Value cannot be empty.")
             continue
 
         if data_type == NUMERICAL:
-
             try:
                 return float(value)
 
@@ -211,9 +168,8 @@ def _read_custom_value(label, data_type):
             return value
 
 
-# ============================================================
 # GLOBAL CONFIGURATION
-# ============================================================
+
 
 def configure_global_strategies(missing_columns_by_type):
     """Ask once per affected data type and return the selected strategies."""
@@ -225,41 +181,26 @@ def configure_global_strategies(missing_columns_by_type):
         if not columns:
             return None
 
-        strategy = _select_strategy(
-            data_type,
-            f"Global {data_type.title()} Strategy"
-        )
+        strategy = _select_strategy(data_type, f"Global {data_type.title()} Strategy")
 
-        custom = (
-            _read_custom_value(", ".join(columns), data_type)
-            if strategy == "custom"
-            else None
-        )
+        custom = _read_custom_value(", ".join(columns), data_type) if strategy == "custom" else None
 
         return data_type, {
             "strategy": strategy,
             "custom_value": custom,
         }
 
-    return dict(
-        filter(
-            None,
-            map(configure_type, DATA_TYPES)
-        )
-    )
+    return dict(filter(None, map(configure_type, DATA_TYPES)))
 
 
-# ============================================================
 # PER-COLUMN CONFIGURATION
-# ============================================================
+
 
 def configure_columns(missing_columns_by_type):
     """
     Collect every column choice before returning.
-
     No dataset transformation occurs here.
     """
-
     columns = tuple(
         (data_type, column)
         for data_type in DATA_TYPES
@@ -270,16 +211,9 @@ def configure_columns(missing_columns_by_type):
 
         data_type, column = item
 
-        strategy = _select_strategy(
-            data_type,
-            f"Configure Column: {column}"
-        )
+        strategy = _select_strategy(data_type, f"Configure Column: {column}")
 
-        custom = (
-            _read_custom_value(column, data_type)
-            if strategy == "custom"
-            else None
-        )
+        custom = _read_custom_value(column, data_type) if strategy == "custom" else None
 
         return column, {
             "data_type": data_type,
@@ -287,28 +221,16 @@ def configure_columns(missing_columns_by_type):
             "custom_value": custom,
         }
 
-    return dict(
-        map(configure_column, columns)
-    )
+    return dict(map(configure_column, columns))
 
 
-# ============================================================
 # CONFIGURATION SUMMARY
-# ============================================================
+
 
 def display_configuration(configuration):
-
     print("\n========== Configuration Summary ==========")
-
-    print(
-        f"{'Column':<24} "
-        f"{'Type':<14} "
-        f"{'Strategy':<18} "
-        "Custom Value"
-    )
-
+    print(f"{'Column':<24} {'Type':<14} {'Strategy':<18} Custom Value")
     print("-" * 75)
-
     tuple(
         map(
             lambda item: print(
@@ -317,27 +239,21 @@ def display_configuration(configuration):
                 f"{item[1]['strategy']:<18} "
                 f"{item[1].get('custom_value') if item[1].get('custom_value') is not None else '-'}"
             ),
-            configuration.items()
+            configuration.items(),
         )
     )
-
     print("-" * 75)
 
 
 def confirm_configuration():
-    return _yes_no(
-        "Apply these changes to the dataset? (Y/N): "
-    )
+    return _yes_no("Apply these changes to the dataset? (Y/N): ")
 
 
 def select_after_rejection():
-
     print("\nConfiguration not applied.")
     print("1. Configure again")
     print("2. Return to missing data menu")
-
     while True:
-
         choice = input("Select an option (1-2): ").strip()
 
         if choice in {"1", "2"}:
@@ -353,9 +269,7 @@ def confirm_save(output_path):
     return _yes_no("Save the processed dataset? (Y/N): ")
 
 
-# ============================================================
 # DATA TRANSFORMATION MENU
-# ============================================================
 
 _COMPARISON_SYMBOLS = (">", ">=", "<", "<=", "==", "!=")
 _ARITHMETIC_SYMBOLS = ("+", "-", "*", "/")
@@ -367,23 +281,14 @@ def confirm_transformation():
     print("1. Filter rows based on conditions (e.g. sales > 1000)")
     print("2. Compute new columns (e.g. profit, sales growth)")
     print("3. Aggregate data by key (e.g. total sales per region)")
-
     return _yes_no("\nWould you like to transform the dataset? (Y/N): ")
 
 
 def _select_from(options, message, allow_none=False):
     """Print numbered options and return the chosen one (or None)."""
-
-    tuple(
-        map(
-            lambda pair: print(f"  {pair[0]}. {pair[1]}"),
-            enumerate(options, start=1)
-        )
-    )
-
+    tuple(map(lambda pair: print(f"  {pair[0]}. {pair[1]}"), enumerate(options, start=1)))
     if allow_none:
         print("  0. None")
-
     while True:
         choice = input(message).strip()
 
@@ -429,7 +334,6 @@ def _read_constant():
 def configure_filters(dataset, parse_value):
     """
     Collect filter conditions as an immutable tuple.
-
     `parse_value(series, raw)` converts typed text to the column's type.
     """
 
@@ -451,11 +355,7 @@ def configure_filters(dataset, parse_value):
             else "\nFilter rows by a condition? (Y/N): "
         )
 
-        return (
-            collect((*conditions, ask_condition()))
-            if _yes_no(prompt)
-            else conditions
-        )
+        return collect((*conditions, ask_condition())) if _yes_no(prompt) else conditions
 
     return collect(())
 
@@ -463,7 +363,6 @@ def configure_filters(dataset, parse_value):
 def configure_computed_columns(dataset, is_numeric):
     """
     Collect computed-column specifications as an immutable tuple.
-
     `is_numeric(series)` decides which columns can be used in arithmetic.
     """
 
@@ -484,11 +383,7 @@ def configure_computed_columns(dataset, is_numeric):
             "name": name,
             "left": left,
             "operator": symbol,
-            "right": (
-                right_column
-                if right_column is not None
-                else _read_constant()
-            ),
+            "right": (right_column if right_column is not None else _read_constant()),
         }
 
     def ask_growth(columns, numeric_columns):
@@ -515,9 +410,7 @@ def configure_computed_columns(dataset, is_numeric):
 
     def collect(specs, columns, numeric_columns):
         prompt = (
-            "\nAdd another computed column? (Y/N): "
-            if specs
-            else "\nCompute a new column? (Y/N): "
+            "\nAdd another computed column? (Y/N): " if specs else "\nCompute a new column? (Y/N): "
         )
 
         if not _yes_no(prompt):
@@ -537,44 +430,25 @@ def configure_computed_columns(dataset, is_numeric):
         )
 
     columns = tuple(dataset.columns)
-
-    numeric_columns = tuple(
-        filter(lambda column: is_numeric(dataset[column]), columns)
-    )
-
+    numeric_columns = tuple(filter(lambda column: is_numeric(dataset[column]), columns))
     if not numeric_columns:
         print("\nNo numeric columns are available for computed columns.")
         return ()
-
     return collect((), columns, numeric_columns)
 
 
 def configure_aggregation(dataset, is_numeric):
     """Return {"group_by", "column", "function"} or None."""
-
     if not _yes_no("\nAggregate data by a key column? (Y/N): "):
         return None
-
     columns = tuple(dataset.columns)
-
     print("\nGroup by column:")
     group_by = _select_from(columns, "Column number: ")
-
     print("\nColumn to aggregate:")
-    column = _select_from(
-        tuple(filter(lambda name: name != group_by, columns)),
-        "Column number: "
-    )
-
-    functions = (
-        _AGGREGATIONS
-        if is_numeric(dataset[column])
-        else ("count",)
-    )
-
+    column = _select_from(tuple(filter(lambda name: name != group_by, columns)), "Column number: ")
+    functions = _AGGREGATIONS if is_numeric(dataset[column]) else ("count",)
     print("\nAggregation function:")
     function = _select_from(functions, "Function number: ")
-
     return {"group_by": group_by, "column": column, "function": function}
 
 
@@ -592,34 +466,21 @@ def _describe_computed_column(spec):
 
 def display_transformation_spec(spec):
     print("\n========== Transformation Summary ==========")
-
     filters = spec["filters"]
     computed = spec["computed_columns"]
     aggregation = spec["aggregation"]
-
     print("Filters:" if filters else "Filters: none")
-
-    tuple(map(
-        lambda item: print(
-            f"  {item['column']} {item['operator']} {item['value']}"
-        ),
-        filters
-    ))
-
+    tuple(
+        map(lambda item: print(f"  {item['column']} {item['operator']} {item['value']}"), filters)
+    )
     print("Computed columns:" if computed else "Computed columns: none")
-
-    tuple(map(
-        lambda item: print(_describe_computed_column(item)),
-        computed
-    ))
-
+    tuple(map(lambda item: print(_describe_computed_column(item)), computed))
     print(
         f"Aggregation: {aggregation['function']} of {aggregation['column']}"
         f" by {aggregation['group_by']}"
         if aggregation
         else "Aggregation: none"
     )
-
     print("-" * 44)
 
 
