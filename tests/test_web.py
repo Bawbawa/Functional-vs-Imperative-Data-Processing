@@ -62,7 +62,11 @@ def test_preview_describes_standardized_columns_and_gaps(app):
         "kind": "number",
         "missing": 1,
         "missing_type": "numerical",
+        "distinct": 7,
+        "span_days": None,
     }
+    assert columns["region"]["distinct"] == 3
+    assert columns["order_date"]["span_days"] == 17
     assert columns["region"]["missing_type"] == "categorical"
     raw = app.preview({"dataset_id": source["dataset_id"], "standardize": False})
     assert " SALES " in [column["name"] for column in raw["columns"]]
@@ -157,7 +161,7 @@ def test_launcher_offers_a_populated_multi_table_database():
     app = build_app()
     try:
         source = app.add_sample({"name": "demo_sales.db"})
-        assert source["tables"] == ["regions", "sales"]
+        assert source["tables"] == ["sales", "sales_regions"]
         response = app.run(
             {"dataset_id": source["dataset_id"], "table": "sales", "paradigm": "both", "spec": DEMO}
         )
