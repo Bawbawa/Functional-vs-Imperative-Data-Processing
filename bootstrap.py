@@ -1,12 +1,21 @@
 """Composition root: select concrete adapters and processing strategies here only."""
 
-from dataclasses import dataclass
-from importlib import import_module
 from pathlib import Path
-from types import ModuleType
 from typing import Callable
 
-from application.ports import DatasetRepository, ProcessingPipeline, TableCatalog
+from application.ports import DatasetRepository, TableCatalog
+from application.processing import ProcessingStyle
+from application.runtime import ApplicationRuntime
+from functional import analysis as functional_analysis
+from functional import missing_values as functional_missing
+from functional import transform as functional_transform
+from functional.pipeline import run_pipeline as functional_pipeline
+from functional.standardization import standardize_dataset as functional_standardize
+from imperative import analysis as imperative_analysis
+from imperative import missing_values as imperative_missing
+from imperative import transform as imperative_transform
+from imperative.pipeline import run_pipeline as imperative_pipeline
+from imperative.standardization import standardize_dataset as imperative_standardize
 from infrastructure.repositories import CsvRepository, JsonRepository, SQLiteRepository
 
 RepositoryFactory = Callable[[Path, str | None], DatasetRepository]
@@ -42,22 +51,36 @@ def create_table_catalog(path: Path) -> TableCatalog:
     return SQLiteRepository(path)
 
 
-@dataclass(frozen=True)
-class ProcessingStyle:
-    pipeline: ProcessingPipeline
-    missing: ModuleType
-    standardization: ModuleType
-    transform: ModuleType
-    analysis: ModuleType
+_PROCESSORS = {
+    "functional": ProcessingStyle(
+        functional_pipeline,
+        functional_missing,
+        functional_standardize,
+        functional_transform,
+        functional_analysis,
+    ),
+    "imperative": ProcessingStyle(
+        imperative_pipeline,
+        imperative_missing,
+        imperative_standardize,
+        imperative_transform,
+        imperative_analysis,
+    ),
+}
 
 
 def create_processing_style(name: str) -> ProcessingStyle:
-    if name not in ("functional", "imperative"):
-        raise ValueError(f"Unknown processing style: {name}")
-    return ProcessingStyle(
-        pipeline=import_module(f"{name}.pipeline").run_pipeline,
-        missing=import_module(f"{name}.missing_values"),
-        standardization=import_module(f"{name}.standardization"),
-        transform=import_module(f"{name}.transform"),
-        analysis=import_module(f"{name}.analysis"),
+    try:
+        return _PROCESSORS[name]
+    except KeyError:
+        raise ValueError(f"Unknown processing style: {name}") from None
+
+
+def create_runtime(name: str) -> ApplicationRuntime:
+    return ApplicationRuntime(
+        name=name,
+        processing=create_processing_style(name),
+        repositories=create_repository,
+        catalogs=create_table_catalog,
+        detect_format=detect_format,
     )

@@ -52,3 +52,13 @@ def test_sqlite_driver_and_sql_calls_are_confined_to_repository():
             isinstance(node, ast.Attribute) and node.attr in {"read_sql_query", "to_sql"}
             for node in ast.walk(tree)
         ), path
+
+
+def test_presentation_does_not_resolve_its_own_dependencies():
+    for path in Path("presentation").glob("*.py"):
+        assert not imported_roots(path) & {"bootstrap", "importlib"}, path
+
+
+def test_runtime_contracts_do_not_use_untyped_modules():
+    for path in [Path("bootstrap.py"), *Path("application").glob("*.py")]:
+        assert "ModuleType" not in path.read_text(), path
