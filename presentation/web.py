@@ -260,6 +260,8 @@ class WebApplication:
                     "kind": _column_kind(frame[column], style.transform.is_numeric_column),
                     "missing": int(report["missing_per_column"][column]),
                     "missing_type": missing_type.get(column),
+                    "distinct": int(frame[column].nunique()),
+                    "span_days": _span_days(frame[column]),
                 }
                 for column in frame.columns
             ],
@@ -368,6 +370,13 @@ def _symbols(dataset: pd.DataFrame, spec: Mapping[str, Any], result) -> dict[str
         "s": len(analysis.get("columns", ())),
         "p": len(result["trend"]) if result["trend"] is not None else 0,
     }
+
+
+def _span_days(series: pd.Series) -> int | None:
+    """Days between the earliest and latest date, used to pick a trend period."""
+    if not pd.api.types.is_datetime64_any_dtype(series.dtype) or series.notna().sum() == 0:
+        return None
+    return int((series.max() - series.min()).days)
 
 
 def _column_kind(series: pd.Series, is_numeric) -> str:

@@ -8,8 +8,13 @@
 <style>
 :root {
   color-scheme: light;
-  --page: #eef1f5;
+  --page: #f1f3f7;
   --surface: #ffffff;
+  --bar: #13203a;
+  --bar-ink: #ffffff;
+  --bar-ink-2: #aab6cc;
+  --bar-field: rgb(255 255 255 / 0.08);
+  --bar-line: rgb(255 255 255 / 0.18);
   --sunken: #f5f7fa;
   --ink: #172033;
   --ink-2: #566173;
@@ -34,6 +39,7 @@
     color-scheme: dark;
     --page: #0f131b;
     --surface: #171c26;
+    --bar: #0a0f18;
     --sunken: #1c2230;
     --ink: #e8ecf2;
     --ink-2: #9aa4b5;
@@ -60,105 +66,154 @@ body {
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Masthead: the two lanes are the identity of the whole page */
-.masthead {
-  display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end;
-  padding: 28px 32px 22px; border-bottom: 1px solid var(--line); background: var(--surface);
+/* Top bar: the instrument's controls, always in reach */
+.topbar {
+  position: sticky; top: 0; z-index: 20; background: var(--bar); color: var(--bar-ink);
+  display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; padding: 12px 28px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
 }
-.masthead h1 {
-  margin: 0; font: 600 28px/1.15 var(--display); letter-spacing: -0.01em;
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.brand h1 { margin: 0; font: 600 17px/1.2 var(--display); white-space: nowrap; }
+.brand h1 span { color: var(--bar-ink-2); font-weight: 400; }
+.brand .keys { display: inline-flex; flex-direction: column; gap: 3px; }
+.brand .keys i { width: 22px; height: 4px; border-radius: 2px; display: block; }
+.brand .keys .fn { background: var(--fn); } .brand .keys .imp { background: var(--imp); }
+.bar-group { display: flex; align-items: center; gap: 8px; }
+.bar-label { font-size: 12px; color: var(--bar-ink-2); }
+.topbar select, .topbar .btn:not(.run) {
+  height: 36px; background: var(--bar-field); color: var(--bar-ink); border: 1px solid var(--bar-line);
+  border-radius: 8px;
 }
-.masthead h1 .vs { color: var(--ink-2); font-weight: 400; }
-.masthead p { margin: 6px 0 0; color: var(--ink-2); max-width: 62ch; }
-.lane-key { display: flex; gap: 18px; color: var(--ink-2); font-size: 13px; }
-.lane-key span { display: inline-flex; align-items: center; gap: 8px; }
-.key { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
-.key.fn { background: var(--fn); } .key.imp { background: var(--imp); }
+.topbar select { padding: 0 10px; min-width: 150px; max-width: 220px; flex: 0 1 auto; }
+.topbar select option { color: #172033; background: #ffffff; }
+.topbar .btn:not(.run):hover { background: var(--bar-line); }
+.topbar .segmented { border-color: var(--bar-line); background: var(--bar-field); }
+.topbar .segmented button { color: var(--bar-ink-2); height: 30px; padding: 0 12px; }
+.topbar .segmented button[aria-pressed="true"] { background: var(--bar-ink); color: var(--bar); box-shadow: none; }
+.btn.run {
+  height: 38px; padding: 0 20px; border-radius: 8px; border: 0; font-weight: 700;
+  background: var(--bar-ink); color: var(--bar); display: inline-flex; align-items: center; gap: 8px;
+}
+.btn.run:hover { opacity: 0.92; background: var(--bar-ink); }
+.btn.run .stale { width: 8px; height: 8px; border-radius: 50%; background: #fbb315; }
+.kbd { font-size: 11px; color: var(--bar-ink-2); }
 
-.layout {
-  display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr);
-  gap: 24px; padding: 24px 32px 48px; align-items: start;
-}
-@media (max-width: 980px) {
-  .layout { grid-template-columns: 1fr; padding: 16px; }
-  .masthead { grid-template-columns: 1fr; padding: 20px 16px; }
+.page { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; display: grid; gap: 20px; }
+@media (max-width: 760px) {
+  .topbar { padding: 10px 14px; position: static; }
+  .page { padding: 14px 12px 48px; }
 }
 
-/* Builder: a vertical track because the pipeline really is a sequence */
-.builder {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  padding: 8px 0 0; position: sticky; top: 16px; max-height: calc(100vh - 32px);
-  display: flex; flex-direction: column;
+/* Pipeline strip: six numbered stages, because the pipeline really is a sequence */
+.pipeline { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 20px; }
+.pipeline-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.pipeline-head h2 { margin: 0; font: 600 18px/1.3 var(--display); }
+.pipeline-head .meta { color: var(--ink-2); font-size: 13px; margin-left: 10px; }
+.strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
-@media (max-width: 980px) { .builder { position: static; max-height: none; } }
-.stages { overflow-y: auto; padding: 8px 20px 4px; }
-.stage { position: relative; padding: 0 0 18px 38px; }
-.stage::before {
-  content: ""; position: absolute; left: 11px; top: 28px; bottom: 0; width: 1px; background: var(--line);
+.chip-btn {
+  width: 100%; height: 100%; text-align: left; cursor: pointer; border-radius: 10px; padding: 12px 12px 12px 14px;
+  border: 1px solid var(--line); background: var(--sunken); display: grid; grid-template-columns: auto 1fr; gap: 2px 10px;
+  transition: border-color 0.12s, background 0.12s;
 }
-.stage:last-child::before { display: none; }
-.stage > .num {
-  position: absolute; left: 0; top: 2px; width: 23px; height: 23px; border-radius: 50%;
-  border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2);
-  display: grid; place-items: center; font-size: 12px; font-weight: 600;
+.chip-btn:hover { border-color: var(--axis); background: var(--surface); }
+.chip-btn .n {
+  grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; border: 1px solid var(--axis); color: var(--ink-2); background: var(--surface); margin-top: 1px;
 }
-.stage.done > .num { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.stage h2 { margin: 2px 0 2px; font-size: 15px; font-weight: 600; }
-.stage .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
-.stage.disabled { opacity: 0.5; pointer-events: none; }
+.chip-btn.on .n { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.chip-btn .t { font-weight: 600; font-size: 14px; }
+.chip-btn .sm { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip-btn.on .sm { color: var(--ink); }
+.chip-btn[aria-expanded="true"] { background: var(--surface); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.chip-btn.error { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.chip-btn.error .sm { color: var(--bad); }
+.chip-btn:disabled { cursor: default; opacity: 0.55; }
 
-.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.editor { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+.editor-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 12px; }
+.editor-head h3 { margin: 0; font: 600 16px/1.3 var(--display); }
+.editor-head p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
+.editor-body { max-width: 860px; }
+
+.notice {
+  border-radius: 12px; padding: 12px 16px; background: var(--bad-bg); border: 1px solid var(--bad);
+  display: flex; gap: 10px; align-items: start; color: var(--bad);
+}
+.notice p { margin: 0; color: var(--ink); flex: 1; }
+.notice.stale { background: var(--sunken); border-color: var(--line); color: var(--ink-2); }
+
+/* Start screen */
+.start { display: grid; gap: 18px; padding: 8px 0; }
+.start h2 { margin: 0; font: 600 26px/1.2 var(--display); }
+.start > p { margin: 0; color: var(--ink-2); max-width: 60ch; }
+.samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.sample {
+  text-align: left; cursor: pointer; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  padding: 18px; display: grid; gap: 4px;
+}
+.sample:hover { border-color: var(--ink); }
+.sample b { font-size: 16px; }
+.sample span { color: var(--ink-2); font-size: 13px; }
+.drop {
+  border: 2px dashed var(--axis); border-radius: 14px; padding: 28px; text-align: center; color: var(--ink-2);
+  background: var(--surface);
+}
+.drop.over, body.dragging .drop { border-color: var(--fn); color: var(--ink); }
+.drop .btn { margin-left: 6px; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .item {
-  background: var(--sunken); border: 1px solid var(--line); border-radius: 8px;
-  padding: 10px; margin-bottom: 8px;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px; margin-bottom: 10px;
 }
 .item .row:last-child { margin-bottom: 0; }
 select, input[type="text"] {
-  min-width: 0; flex: 1 1 110px; height: 34px; padding: 4px 8px;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+  min-width: 0; flex: 1 1 140px; height: 36px; padding: 4px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
 }
-select.narrow { flex: 0 0 auto; min-width: 64px; }
+select.narrow { flex: 0 0 auto; min-width: 70px; }
 label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 label.check input { width: 16px; height: 16px; accent-color: var(--fn); margin: 0; }
 .field-label { font-size: 12px; color: var(--ink-2); flex: 0 0 100%; margin-bottom: -2px; }
-.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin-bottom: 10px; }
+.hint { color: var(--ink-2); font-size: 13px; }
 
 .btn {
-  height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line);
+  height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--surface); cursor: pointer; white-space: nowrap;
 }
 .btn:hover { background: var(--sunken); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 8px; }
+.btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 8px; background: transparent; }
 .btn.quiet:hover { color: var(--ink); }
 .btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
 .btn.primary:hover { opacity: 0.9; background: var(--ink); }
-.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
+.btn.small { height: 30px; padding: 0 12px; font-size: 13px; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.key { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+.key.fn { background: var(--fn); } .key.imp { background: var(--imp); }
 
-.run-bar {
-  border-top: 1px solid var(--line); padding: 14px 20px 16px; display: grid; gap: 10px;
-  background: var(--surface); border-radius: 0 0 10px 10px;
-}
-.segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; padding: 2px; gap: 2px; }
+.segmented { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; }
 .segmented button {
-  border: 0; background: transparent; border-radius: 5px; height: 30px; cursor: pointer; color: var(--ink-2);
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px;
+  border: 0; background: transparent; border-radius: 6px; height: 30px; cursor: pointer; color: var(--ink-2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; padding: 0 10px;
 }
 .segmented button[aria-pressed="true"] { background: var(--sunken); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
-.run-actions { display: flex; gap: 8px; }
-.run-actions .primary { flex: 1; }
 
 /* Results */
 .results { display: grid; gap: 20px; transition: opacity 0.15s; }
 .results.busy { opacity: 0.5; }
 .panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
   min-width: 0;
 }
-.panel h2 { margin: 0 0 4px; font: 600 17px/1.3 var(--display); }
+.panel h2 { margin: 0 0 4px; font: 600 18px/1.3 var(--display); }
 .panel .sub { margin: 0 0 14px; color: var(--ink-2); font-size: 13px; }
 .panel-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; flex-wrap: wrap; }
 .empty { padding: 48px 24px; text-align: center; color: var(--ink-2); }
@@ -312,23 +367,10 @@ details summary { cursor: pointer; font-weight: 600; }
 </style>
 </head>
 <body>
-<header class="masthead">
-  <div>
-    <h1>Functional <span class="vs">vs.</span> imperative data pipeline</h1>
-    <p>Load a dataset, set up each stage, and run both implementations on the same input.
-      The page checks that their results agree and shows how long each one took.</p>
-  </div>
-  <div class="lane-key" aria-hidden="true">
-    <span><i class="key fn"></i>Functional</span>
-    <span><i class="key imp"></i>Imperative</span>
-  </div>
-</header>
-
-<main class="layout">
-  <aside class="builder" aria-label="Pipeline settings">
-    <div class="stages" id="stages"></div>
-    <div class="run-bar" id="run-bar"></div>
-  </aside>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="notice" aria-live="polite"></div>
+  <section class="pipeline" id="pipeline" aria-label="Pipeline settings" hidden></section>
   <section class="results" id="results" aria-live="polite"></section>
 </main>
 <div class="tooltip" id="tooltip" role="status"></div>
@@ -420,6 +462,7 @@ const state = {
   analysis: { columns: [], corrA: "", corrB: "", trend: { enabled: false, date: "", column: "", frequency: "M" } },
   paradigm: "both", result: null, busy: false, error: null,
   lastRun: null, profile: null, scaling: null, tab: "results", stageMetric: "time",
+  openStage: null, errorStage: null, ranKey: null,
 };
 
 const columnsOf = (kind) => (state.preview ? state.preview.columns.filter((c) => !kind || c.kind === kind).map((c) => c.name) : []);
@@ -459,136 +502,224 @@ function checkbox(key, text, checked, update) {
 function removeButton(label, onclick) {
   return h("button", { class: "btn quiet small", type: "button", "aria-label": label, onclick }, "Remove");
 }
-function stage(number, title, hint, done, body, disabled = false) {
-  return h("section", { class: `stage${done ? " done" : ""}${disabled ? " disabled" : ""}`, "aria-disabled": disabled ? "true" : null },
-    h("span", { class: "num", "aria-hidden": "true" }, number),
-    h("h2", {}, title),
-    hint ? h("p", { class: "hint" }, hint) : null,
-    body);
-}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// ---------- builder ----------
-function renderBuilder() {
-  const ready = Boolean(state.preview);
-  const formats = state.info ? state.info.formats.map((f) => f.toUpperCase()).join(", ") : "";
-  const stages = [];
-
-  stages.push(stage(1, "Source", `Pick a sample or upload a ${formats} file.`, ready, [
-    h("div", { class: "row" },
-      (state.info ? state.info.samples : []).map((name) =>
-        h("button", { class: "btn small", type: "button", data: { key: `sample-${name}` }, onclick: () => loadSample(name) }, name)),
-    ),
-    h("div", { class: "row" },
-      h("span", { class: "btn small file-btn" }, "Upload a file",
-        h("input", { type: "file", "aria-label": "Upload a dataset file", onchange: (event) => uploadFile(event.target.files[0]) }))),
-    state.source && state.source.tables
-      ? h("div", { class: "row" },
-          h("span", { class: "field-label" }, "Table"),
-          select("table", state.source.tables, state.table, (v) => {
-            if (v === state.table) return;
-            state.table = v; state.result = null; refreshPreview();
-          }, { label: "Table" }))
-      : null,
-    state.source ? h("div", { class: "loaded" }, "Loaded ", h("b", {}, state.source.name),
-      ` (${state.source.format.toUpperCase()}${state.preview ? `, ${state.preview.rows} rows` : ""})`) : null,
-  ]));
-
-  stages.push(stage(2, "Standardize", "Clean column names, parse dates, round decimals, trim and lowercase text.", ready,
-    checkbox("standardize", "Standardize the dataset", state.standardize, (v) => { state.standardize = v; refreshPreview(); }), !ready));
-
+// One definition per stage: the chip shows `summary`, the editor shows `body`.
+function stageDefs() {
   const gaps = missingColumns();
-  stages.push(stage(3, "Missing values",
-    gaps.length ? `${gaps.length} column${gaps.length > 1 ? "s have" : " has"} missing values.` : "No missing values found.",
-    ready, [
-      select("missing-mode", MISSING_MODES, state.missing.mode, (v) => { state.missing.mode = v; }, { label: "Missing value handling" }),
-      state.missing.mode === "fill" ? gaps.map((column) => {
-        const fill = state.missing.fills[column.name] || (state.missing.fills[column.name] = { strategy: STRATEGIES[column.missing_type][0][0], custom_value: "" });
-        return h("div", { class: "item" },
-          h("div", { class: "row" },
-            h("span", { class: "field-label" }, `${column.name} (${column.missing} missing, ${column.missing_type === "numerical" ? "number" : "text"})`),
-            select(`fill-${column.name}`, STRATEGIES[column.missing_type], fill.strategy, (v) => { fill.strategy = v; }, { label: `Fill strategy for ${column.name}` }),
-            fill.strategy === "custom" ? textInput(`fill-value-${column.name}`, fill.custom_value, (v) => { fill.custom_value = v; }, { label: `Custom value for ${column.name}`, placeholder: "Value" }) : null));
-      }) : null,
-    ], !ready || !gaps.length));
-
-  stages.push(stage(4, "Filter rows", "Rows must match every condition. Missing cells never match.", state.filters.length > 0, [
-    state.filters.map((f, i) => h("div", { class: "item" }, h("div", { class: "row" },
-      select(`filter-col-${i}`, columnsOf(), f.column, (v) => { f.column = v; }, { label: "Filter column" }),
-      select(`filter-op-${i}`, COMPARISONS, f.operator, (v) => { f.operator = v; }, { label: "Comparison", className: "narrow" }),
-      textInput(`filter-val-${i}`, f.value, (v) => { f.value = v; }, { label: "Value", placeholder: "Value" }),
-      removeButton("Remove filter", () => { state.filters.splice(i, 1); render(); })))),
-    h("button", { class: "btn small", type: "button", data: { key: "add-filter" }, onclick: () => { state.filters.push({ column: "", operator: ">", value: "" }); render(); } }, "Add filter"),
-  ], !ready));
-
-  stages.push(stage(5, "Compute columns", "Arithmetic between columns, or percentage growth from the previous row.", state.computed.length > 0, [
-    state.computed.map((c, i) => h("div", { class: "item" },
-      h("div", { class: "row" },
-        textInput(`comp-name-${i}`, c.name, (v) => { c.name = v; }, { label: "New column name", placeholder: "New column name" }),
-        select(`comp-type-${i}`, [["arithmetic", "Arithmetic"], ["growth", "Growth %"]], c.type, (v) => { c.type = v; }, { label: "Column type" }),
-        removeButton("Remove computed column", () => { state.computed.splice(i, 1); render(); })),
-      c.type === "arithmetic"
-        ? h("div", { class: "row" },
-            select(`comp-left-${i}`, numericBefore(i), c.left, (v) => { c.left = v; }, { label: "Left column" }),
-            select(`comp-op-${i}`, ARITHMETIC, c.operator, (v) => { c.operator = v; }, { label: "Operator", className: "narrow" }),
-            select(`comp-rkind-${i}`, [["column", "Column"], ["constant", "Number"]], c.rightKind, (v) => { c.rightKind = v; }, { label: "Right operand type", className: "narrow" }),
-            c.rightKind === "column"
-              ? select(`comp-right-${i}`, numericBefore(i), c.right, (v) => { c.right = v; }, { label: "Right column" })
-              : textInput(`comp-const-${i}`, c.constant, (v) => { c.constant = v; }, { label: "Number", placeholder: "Number", inputmode: "decimal" }))
-        : h("div", { class: "row" },
-            select(`comp-col-${i}`, numericBefore(i), c.column, (v) => { c.column = v; }, { label: "Growth of column" }),
-            select(`comp-order-${i}`, columnsOf(), c.order_by, (v) => { c.order_by = v; }, { label: "Order rows by", none: "Current order" }),
-            select(`comp-group-${i}`, columnsOf(), c.group_by, (v) => { c.group_by = v; }, { label: "Group by", none: "No groups" })))),
-    h("button", { class: "btn small", type: "button", data: { key: "add-computed" }, onclick: addComputed, disabled: !columnsOf("number").length }, "Add column"),
-  ], !ready));
-
   const agg = state.aggregation;
-  stages.push(stage(6, "Aggregate", "Summarize one column per value of a key column.", agg.enabled, [
-    checkbox("agg-on", "Aggregate by a key", agg.enabled, (v) => { agg.enabled = v; }),
-    agg.enabled ? h("div", { class: "row", style: "margin-top:8px" },
-      select("agg-fn", AGGREGATIONS, agg.function, (v) => { agg.function = v; }, { label: "Function", className: "narrow" }),
-      select("agg-col", agg.function === "count" ? allColumns() : numericColumns(), agg.column, (v) => { agg.column = v; }, { label: "Column to aggregate" }),
-      h("span", { class: "hint" }, "by"),
-      select("agg-key", allColumns(), agg.group_by, (v) => { agg.group_by = v; }, { label: "Group by" })) : null,
-  ], !ready));
-
   const an = state.analysis;
   const numeric = numericColumns();
   an.columns = an.columns.filter((c) => numeric.includes(c));
   const dates = columnsOf("date");
-  stages.push(stage(7, "Analyze", "Mean, median, variance, correlation and a trend over time.", an.columns.length > 0 || an.trend.enabled, [
-    h("span", { class: "field-label" }, "Statistics for"),
-    h("div", { class: "checks" }, numeric.map((name) => checkbox(`stat-${name}`, name, an.columns.includes(name), (v) => {
-      an.columns = v ? [...an.columns, name] : an.columns.filter((c) => c !== name);
-    }))),
-    h("div", { class: "row" },
-      h("span", { class: "field-label" }, "Correlation between"),
-      select("corr-a", numeric, an.corrA, (v) => { an.corrA = v; }, { label: "First column", none: "None" }),
-      select("corr-b", numeric, an.corrB, (v) => { an.corrB = v; }, { label: "Second column", none: "None" })),
-    dates.length
-      ? [checkbox("trend-on", "Trend over time", an.trend.enabled, (v) => { an.trend.enabled = v; }),
-         an.trend.enabled ? h("div", { class: "row", style: "margin-top:8px" },
-           select("trend-col", numeric, an.trend.column, (v) => { an.trend.column = v; }, { label: "Total of" }),
-           h("span", { class: "hint" }, "per"),
-           select("trend-freq", FREQUENCIES, an.trend.frequency, (v) => { an.trend.frequency = v; }, { label: "Period", className: "narrow" }),
-           h("span", { class: "hint" }, "of"),
-           select("trend-date", dates, an.trend.date, (v) => { an.trend.date = v; }, { label: "Date column" })) : null]
-      : h("p", { class: "hint" }, "Trend needs a date column. Turn on standardization to parse dates."),
-  ], !ready));
+  const missingSummary = !gaps.length ? "No gaps found" : {
+    keep: `Keep ${plural(gaps.reduce((n, c) => n + c.missing, 0), "gap")}`,
+    fill: `Fill ${plural(gaps.length, "column")}`,
+    remove_rows: "Remove rows with gaps", remove_columns: "Remove columns with gaps", remove_empty_columns: "Remove empty columns",
+  }[state.missing.mode];
+  const filterSummary = !state.filters.length ? "All rows"
+    : state.filters.length === 1 ? `${state.filters[0].column} ${state.filters[0].operator} ${state.filters[0].value || "\u2026"}`
+    : plural(state.filters.length, "condition");
+  const period = { D: "day", M: "month", Y: "year" };
+  const analyzeParts = [
+    an.columns.length ? `stats on ${an.columns.join(", ")}` : null,
+    an.corrA && an.corrB ? "correlation" : null,
+    an.trend.enabled && dates.length ? `trend per ${period[an.trend.frequency]}` : null,
+  ].filter(Boolean);
 
-  document.getElementById("stages").replaceChildren(...stages);
+  return [
+    {
+      id: "standardize", title: "Standardize", on: state.standardize, summary: state.standardize ? "On" : "Off",
+      hint: "Clean column names, parse dates, round decimals, trim and lowercase text. Changing this resets the other settings, because column names change.",
+      body: () => checkbox("standardize", "Standardize the dataset", state.standardize, (v) => { state.standardize = v; reloadWithFreshSettings(); }),
+    },
+    {
+      id: "missing", title: "Missing values", on: gaps.length > 0 && state.missing.mode !== "keep", summary: missingSummary,
+      hint: gaps.length ? `${plural(gaps.length, "column")} with gaps: ${gaps.map((c) => c.name).join(", ")}.` : "Nothing to clean in this dataset.",
+      body: () => gaps.length ? [
+        select("missing-mode", MISSING_MODES, state.missing.mode, (v) => { state.missing.mode = v; }, { label: "Missing value handling" }),
+        state.missing.mode === "fill" ? gaps.map((column) => {
+          const fill = state.missing.fills[column.name] || (state.missing.fills[column.name] = { strategy: STRATEGIES[column.missing_type][0][0], custom_value: "" });
+          return h("div", { class: "item" }, h("div", { class: "row" },
+            h("span", { class: "field-label" }, `${column.name}: ${column.missing} missing (${column.missing_type === "numerical" ? "number" : "text"})`),
+            select(`fill-${column.name}`, STRATEGIES[column.missing_type], fill.strategy, (v) => { fill.strategy = v; }, { label: `Fill strategy for ${column.name}` }),
+            fill.strategy === "custom" ? textInput(`fill-value-${column.name}`, fill.custom_value, (v) => { fill.custom_value = v; }, { label: `Custom value for ${column.name}`, placeholder: "Value" }) : null));
+        }) : null,
+      ] : h("p", { class: "hint" }, "No missing values."),
+    },
+    {
+      id: "filter", title: "Filter rows", on: state.filters.length > 0, summary: filterSummary,
+      hint: "Keep only rows that match every condition. Missing cells never match.",
+      body: () => [
+        state.filters.map((f, i) => h("div", { class: "item" }, h("div", { class: "row", style: "margin:0" },
+          select(`filter-col-${i}`, columnsOf(), f.column, (v) => { f.column = v; }, { label: "Filter column" }),
+          select(`filter-op-${i}`, COMPARISONS, f.operator, (v) => { f.operator = v; }, { label: "Comparison", className: "narrow" }),
+          textInput(`filter-val-${i}`, f.value, (v) => { f.value = v; }, { label: "Value", placeholder: "Value" }),
+          removeButton("Remove filter", () => { state.filters.splice(i, 1); render(); })))),
+        h("button", { class: "btn small", type: "button", data: { key: "add-filter" }, onclick: () => { state.filters.push({ column: defaultMeasure() || "", operator: ">", value: "" }); render(); } }, "Add filter"),
+      ],
+    },
+    {
+      id: "compute", title: "Compute columns", on: state.computed.length > 0,
+      summary: state.computed.length ? computedNames().join(", ") || plural(state.computed.length, "column") : "None",
+      hint: "New columns from arithmetic (e.g. sales / quantity) or percentage growth from the previous row.",
+      body: () => [
+        state.computed.map((c, i) => h("div", { class: "item" },
+          h("div", { class: "row" },
+            textInput(`comp-name-${i}`, c.name, (v) => { c.name = v; }, { label: "New column name", placeholder: "New column name" }),
+            select(`comp-type-${i}`, [["arithmetic", "Arithmetic"], ["growth", "Growth %"]], c.type, (v) => { c.type = v; }, { label: "Column type" }),
+            removeButton("Remove computed column", () => { state.computed.splice(i, 1); render(); })),
+          c.type === "arithmetic"
+            ? h("div", { class: "row" },
+                select(`comp-left-${i}`, numericBefore(i), c.left, (v) => { c.left = v; }, { label: "Left column" }),
+                select(`comp-op-${i}`, ARITHMETIC, c.operator, (v) => { c.operator = v; }, { label: "Operator", className: "narrow" }),
+                select(`comp-rkind-${i}`, [["column", "Column"], ["constant", "Number"]], c.rightKind, (v) => { c.rightKind = v; }, { label: "Right operand type", className: "narrow" }),
+                c.rightKind === "column"
+                  ? select(`comp-right-${i}`, numericBefore(i), c.right, (v) => { c.right = v; }, { label: "Right column" })
+                  : textInput(`comp-const-${i}`, c.constant, (v) => { c.constant = v; }, { label: "Number", placeholder: "Number", inputmode: "decimal" }))
+            : h("div", { class: "row" },
+                select(`comp-col-${i}`, numericBefore(i), c.column, (v) => { c.column = v; }, { label: "Growth of column" }),
+                select(`comp-order-${i}`, columnsOf(), c.order_by, (v) => { c.order_by = v; }, { label: "Order rows by", none: "Current order" }),
+                select(`comp-group-${i}`, columnsOf(), c.group_by, (v) => { c.group_by = v; }, { label: "Group by", none: "No groups" })))),
+        h("button", { class: "btn small", type: "button", data: { key: "add-computed" }, onclick: addComputed, disabled: !columnsOf("number").length }, "Add column"),
+      ],
+    },
+    {
+      id: "aggregate", title: "Aggregate", on: agg.enabled,
+      summary: agg.enabled ? `${agg.function} of ${agg.column} by ${agg.group_by}` : "Off",
+      hint: "One value per group, e.g. total sales per region. This is the bar chart.",
+      body: () => [
+        checkbox("agg-on", "Aggregate by a key", agg.enabled, (v) => { agg.enabled = v; }),
+        agg.enabled ? h("div", { class: "row", style: "margin-top:10px" },
+          select("agg-fn", AGGREGATIONS, agg.function, (v) => { agg.function = v; }, { label: "Function", className: "narrow" }),
+          select("agg-col", agg.function === "count" ? allColumns() : numericColumns(), agg.column, (v) => { agg.column = v; }, { label: "Column to aggregate" }),
+          h("span", { class: "hint" }, "by"),
+          select("agg-key", allColumns(), agg.group_by, (v) => { agg.group_by = v; }, { label: "Group by" })) : null,
+      ],
+    },
+    {
+      id: "analyze", title: "Analyze", on: analyzeParts.length > 0, summary: analyzeParts.join("; ") || "Off",
+      hint: "Mean, median and variance, a correlation, and a trend over time (the line chart).",
+      body: () => [
+        h("span", { class: "field-label" }, "Statistics for"),
+        h("div", { class: "checks" }, numeric.map((name) => checkbox(`stat-${name}`, name, an.columns.includes(name), (v) => {
+          an.columns = v ? [...an.columns, name] : an.columns.filter((c) => c !== name);
+        }))),
+        h("div", { class: "row" },
+          h("span", { class: "field-label" }, "Correlation between"),
+          select("corr-a", numeric, an.corrA, (v) => { an.corrA = v; }, { label: "First column", none: "None" }),
+          select("corr-b", numeric, an.corrB, (v) => { an.corrB = v; }, { label: "Second column", none: "None" })),
+        dates.length
+          ? [checkbox("trend-on", "Trend over time", an.trend.enabled, (v) => { an.trend.enabled = v; }),
+             an.trend.enabled ? h("div", { class: "row", style: "margin-top:10px" },
+               select("trend-col", numeric, an.trend.column, (v) => { an.trend.column = v; }, { label: "Total of" }),
+               h("span", { class: "hint" }, "per"),
+               select("trend-freq", FREQUENCIES, an.trend.frequency, (v) => { an.trend.frequency = v; }, { label: "Period", className: "narrow" }),
+               h("span", { class: "hint" }, "of"),
+               select("trend-date", dates, an.trend.date, (v) => { an.trend.date = v; }, { label: "Date column" })) : null]
+          : h("p", { class: "hint" }, "A trend needs a date column. Turn on Standardize to parse dates."),
+      ],
+    },
+  ];
+}
 
+// The first number column that is not an identifier, e.g. sales rather than order_id.
+function defaultMeasure() {
+  const isId = (name) => /(^|[_\s])id([_\s]|$)/i.test(name);
+  const numbers = columnsOf("number");
+  return numbers.find((name) => !isId(name)) || numbers[0];
+}
+
+function sampleLabel(name) {
+  if (name.endsWith(".db")) return "Database with two tables";
+  if (name.endsWith(".json")) return "8 sales orders as JSON";
+  return "8 sales orders with gaps and mixed date formats";
+}
+
+function renderTopbar() {
+  const ready = Boolean(state.preview);
+  const samples = state.info ? state.info.samples : [];
+  const current = state.source ? state.source.name : "";
+  const options = [["", "Choose a dataset"], ...samples.map((n) => [n, n])];
+  if (current && !samples.includes(current)) options.push([current, current]);
+  const dataset = h("select", {
+    "aria-label": "Dataset", data: { key: "dataset" },
+    onchange: (event) => { if (event.target.value && event.target.value !== current) loadSample(event.target.value); },
+  }, options.map(([v, text]) => h("option", { value: v, disabled: v === "" }, text)));
+  dataset.value = current;
   const paradigmButton = (value, text, keyClass) => h("button", {
     type: "button", "aria-pressed": String(state.paradigm === value), data: { key: `paradigm-${value}` },
     onclick: () => { state.paradigm = value; render(); },
   }, keyClass ? h("i", { class: `key ${keyClass}`, "aria-hidden": "true" }) : null, text);
-  document.getElementById("run-bar").replaceChildren(
-    h("div", { class: "segmented", role: "group", "aria-label": "Implementation to run" },
-      paradigmButton("both", "Both"), paradigmButton("functional", "Functional", "fn"), paradigmButton("imperative", "Imperative", "imp")),
-    h("div", { class: "run-actions" },
-      h("button", { class: "btn primary", type: "button", data: { key: "run" }, disabled: !ready || state.busy, onclick: run },
-        state.busy ? "Running…" : state.paradigm === "both" ? "Run both pipelines" : "Run pipeline"),
-      h("button", { class: "btn", type: "button", data: { key: "demo" }, disabled: !ready || !state.info?.demo_spec, onclick: applyDemo, title: "Fill the form with config/demo.json" }, "Use demo settings")),
+  const stale = isStale();
+  document.getElementById("topbar").replaceChildren(
+    h("div", { class: "brand" },
+      h("span", { class: "keys", "aria-hidden": "true" }, h("i", { class: "fn" }), h("i", { class: "imp" })),
+      h("h1", {}, "Functional ", h("span", {}, "vs."), " imperative")),
+    h("div", { class: "bar-group" },
+      dataset,
+      state.source && state.source.tables ? select("table", state.source.tables, state.table, (v) => {
+        if (v === state.table) return;
+        state.table = v; reloadWithFreshSettings();
+      }, { label: "Table" }) : null,
+      h("span", { class: "btn file-btn" }, "Upload",
+        h("input", { type: "file", "aria-label": "Upload a dataset file", onchange: (event) => uploadFile(event.target.files[0]) }))),
+    h("div", { class: "bar-group" },
+      h("div", { class: "segmented", role: "group", "aria-label": "Implementation to run" },
+        paradigmButton("both", "Both"), paradigmButton("functional", "Functional", "fn"), paradigmButton("imperative", "Imperative", "imp")),
+      h("button", { class: "btn run", type: "button", data: { key: "run" }, disabled: !ready || state.busy, onclick: run, title: "Ctrl+Enter" },
+        stale ? h("i", { class: "stale", "aria-hidden": "true" }) : null,
+        state.busy ? "Working\u2026" : stale ? "Run again" : "Run")),
   );
+}
+
+function renderPipeline() {
+  const section = document.getElementById("pipeline");
+  if (!state.preview) { section.hidden = true; section.replaceChildren(); return; }
+  section.hidden = false;
+  const defs = stageDefs();
+  const open = defs.find((d) => d.id === state.openStage);
+  section.replaceChildren(...[
+    h("div", { class: "pipeline-head" },
+      h("div", {}, h("h2", { style: "display:inline" }, "Pipeline"),
+        h("span", { class: "meta" }, `${state.source.name}${state.table ? ` (${state.table})` : ""}, ${fmt(state.preview.rows)} rows, ${state.preview.columns.length} columns`)),
+      h("div", { class: "row", style: "margin:0" },
+        h("button", { class: "btn small", type: "button", data: { key: "demo" }, disabled: !state.info?.demo_spec, onclick: applyDemo, title: "Fill every stage from config/demo.json" }, "Use demo settings"),
+        h("button", { class: "btn small quiet", type: "button", data: { key: "reset" }, onclick: () => { resetSettings(); state.openStage = null; render(); } }, "Reset"))),
+    h("ol", { class: "strip" }, defs.map((d, i) => h("li", {},
+      h("button", {
+        type: "button", class: `chip-btn${d.on ? " on" : ""}${state.errorStage === d.id ? " error" : ""}`,
+        "aria-expanded": String(state.openStage === d.id), "aria-controls": "stage-editor", data: { key: `chip-${d.id}` },
+        onclick: () => { state.openStage = state.openStage === d.id ? null : d.id; render(); },
+      }, h("span", { class: "n", "aria-hidden": "true" }, i + 1), h("span", { class: "t" }, d.title), h("span", { class: "sm", title: d.summary }, d.summary))))),
+    open ? h("div", { class: "editor", id: "stage-editor" },
+      h("div", { class: "editor-head" },
+        h("div", {}, h("h3", {}, open.title), h("p", {}, open.hint)),
+        h("button", { class: "btn small", type: "button", data: { key: "done" }, onclick: () => { state.openStage = null; render(); } }, "Done")),
+      h("div", { class: "editor-body" }, open.body())) : null,
+  ].filter(Boolean));
+}
+
+function renderNotice() {
+  const root = document.getElementById("notice");
+  if (state.error) {
+    root.replaceChildren(h("div", { class: "notice", role: "alert" }, cross(),
+      h("p", {}, state.error),
+      h("button", { class: "btn small quiet", type: "button", onclick: () => { state.error = null; state.errorStage = null; render(); } }, "Dismiss")));
+  } else if (state.result && isStale()) {
+    root.replaceChildren(h("div", { class: "notice stale" }, info(), h("p", {}, "Settings changed since this run. Press Run again to update the results.")));
+  } else root.replaceChildren();
+}
+
+// The results are stale when the settings now differ from the ones last run.
+function currentKey() {
+  if (!state.source) return null;
+  let spec;
+  try { spec = buildSpec(); } catch { spec = "invalid"; }
+  return JSON.stringify([state.source.dataset_id, state.table, state.paradigm, spec]);
+}
+function isStale() {
+  return Boolean(state.result && state.ranKey && currentKey() !== state.ranKey);
 }
 
 function numericBefore(index) {
@@ -600,6 +731,11 @@ function addComputed() {
 }
 
 // ---------- spec <-> form ----------
+function stageError(stage, message) {
+  const error = new Error(message);
+  error.stage = stage;
+  return error;
+}
 function buildSpec() {
   const spec = { standardize: state.standardize };
   const mode = state.missing.mode;
@@ -609,10 +745,10 @@ function buildSpec() {
       const fill = state.missing.fills[column.name];
       const entry = { strategy: fill.strategy };
       if (fill.strategy === "custom") {
-        if (String(fill.custom_value).trim() === "") throw new Error(`Enter a custom fill value for "${column.name}".`);
+        if (String(fill.custom_value).trim() === "") throw stageError("missing", `Enter a custom fill value for "${column.name}".`);
         if (column.missing_type === "numerical") {
           const number = Number(fill.custom_value);
-          if (!Number.isFinite(number)) throw new Error(`The fill value for "${column.name}" must be a number.`);
+          if (!Number.isFinite(number)) throw stageError("missing", `The fill value for "${column.name}" must be a number.`);
           entry.custom_value = number;
         } else entry.custom_value = fill.custom_value;
       }
@@ -623,7 +759,8 @@ function buildSpec() {
 
   if (state.filters.length) {
     spec.filters = state.filters.map((f) => {
-      if (String(f.value).trim() === "") throw new Error(`Enter a value for the filter on "${f.column}".`);
+      if (!f.column) throw stageError("filter", "Choose a column for every filter, or remove it.");
+      if (String(f.value).trim() === "") throw stageError("filter", `Enter a value for the filter on "${f.column}".`);
       return { column: f.column, operator: f.operator, value: f.value.trim() };
     });
   }
@@ -631,31 +768,38 @@ function buildSpec() {
     const seen = new Set(columnsOf());
     spec.computed_columns = state.computed.map((c) => {
       const name = c.name.trim();
-      if (!name) throw new Error("Every computed column needs a name.");
-      if (seen.has(name)) throw new Error(`A column named "${name}" already exists. Choose another name.`);
+      if (!name) throw stageError("compute", "Every computed column needs a name.");
+      if (seen.has(name)) throw stageError("compute", `A column named "${name}" already exists. Choose another name.`);
       seen.add(name);
-      if (c.type === "growth") return { type: "growth", name, column: c.column, order_by: c.order_by || null, group_by: c.group_by || null };
+      const noNumbers = `"${name}" needs a number column, and this dataset has none. Remove it.`;
+      if (c.type === "growth") {
+        if (!c.column) throw stageError("compute", noNumbers);
+        return { type: "growth", name, column: c.column, order_by: c.order_by || null, group_by: c.group_by || null };
+      }
+      if (!c.left || (c.rightKind === "column" && !c.right)) throw stageError("compute", noNumbers);
       let right = c.right;
       if (c.rightKind === "constant") {
         right = Number(c.constant);
-        if (String(c.constant).trim() === "" || !Number.isFinite(right)) throw new Error(`The number in "${name}" is not valid.`);
+        if (String(c.constant).trim() === "" || !Number.isFinite(right)) throw stageError("compute", `The number in "${name}" is not valid.`);
       }
       return { type: "arithmetic", name, left: c.left, operator: c.operator, right };
     });
   }
   if (state.aggregation.enabled) {
     const { group_by, column } = state.aggregation;
-    if (group_by === column) throw new Error("Aggregate a different column from the one you group by.");
+    if (!group_by || !column) throw stageError("aggregate", "Choose the columns to aggregate, or turn Aggregate off.");
+    if (group_by === column) throw stageError("aggregate", "Aggregate a different column from the one you group by.");
     spec.aggregation = { group_by, column, function: state.aggregation.function };
   }
   const an = state.analysis;
   const analysis = {};
   if (an.columns.length) analysis.columns = [...an.columns];
   if (an.corrA || an.corrB) {
-    if (!an.corrA || !an.corrB) throw new Error("Choose two columns for the correlation, or set both to None.");
+    if (!an.corrA || !an.corrB) throw stageError("analyze", "Choose two columns for the correlation, or set both to None.");
     analysis.correlation = [an.corrA, an.corrB];
   }
   if (an.trend.enabled && columnsOf("date").length) {
+    if (!an.trend.date || !an.trend.column) throw stageError("analyze", "Choose a date and a number column for the trend, or turn it off.");
     analysis.trend = { date: an.trend.date, column: an.trend.column, frequency: an.trend.frequency };
   }
   if (Object.keys(analysis).length) spec.analysis = analysis;
@@ -689,7 +833,7 @@ async function applyDemo() {
 
 // ---------- actions ----------
 async function withBusy(task) {
-  state.busy = true; state.error = null; render();
+  state.busy = true; state.error = null; state.errorStage = null; render();
   try { await task(); }
   catch (error) { state.error = error.message; }
   finally { state.busy = false; render(); }
@@ -704,7 +848,42 @@ function uploadFile(file) {
 }
 async function openSource(source) {
   state.source = source; state.table = source.tables ? source.tables[0] : ""; state.result = null; state.preview = null;
+  state.openStage = null; state.ranKey = null;
   await loadPreview();
+  resetSettings();
+}
+// Column names belong to one dataset (and change with standardization), so settings
+// that name columns start over whenever the data or its column names change.
+function resetSettings() {
+  state.missing = { mode: "keep", fills: {} };
+  state.filters = [];
+  state.computed = [];
+  state.analysis = { columns: [], corrA: "", corrB: "", trend: { enabled: false, date: "", column: "", frequency: "M" } };
+  applyChartDefaults();
+}
+function reloadWithFreshSettings() {
+  state.result = null;
+  if (!state.source) return render();
+  return withBusy(async () => { await loadPreview(); resetSettings(); });
+}
+// Pick a bar chart (sum of the first measure per small category) and a line chart
+// (that measure over time) so a plain Run always shows both charts.
+function applyChartDefaults() {
+  const p = state.preview;
+  if (!p) return;
+  const isId = (name) => /(^|[_\s])id([_\s]|$)/i.test(name);
+  const value = p.columns.find((c) => c.kind === "number" && !isId(c.name)) || p.columns.find((c) => c.kind === "number");
+  const groups = p.columns
+    .filter((c) => c.kind === "text" && c.distinct >= 2 && c.distinct <= Math.max(2, Math.min(20, p.rows / 2)))
+    .sort((a, b) => a.distinct - b.distinct);
+  const date = p.columns.find((c) => c.kind === "date" && c.span_days != null);
+  state.aggregation = value && groups.length
+    ? { enabled: true, group_by: groups[0].name, column: value.name, function: "sum" }
+    : { enabled: false, group_by: "", column: "", function: "sum" };
+  state.analysis.trend = value && date
+    ? { enabled: true, date: date.name, column: value.name, frequency: date.span_days <= 92 ? "D" : date.span_days <= 1100 ? "M" : "Y" }
+    : { enabled: false, date: "", column: "", frequency: "M" };
+  if (value && !state.analysis.columns.length) state.analysis.columns = [value.name];
 }
 async function loadPreview() {
   state.preview = null;
@@ -718,13 +897,19 @@ function refreshPreview() {
   return withBusy(loadPreview);
 }
 function run() {
+  if (!state.preview || state.busy) return;
   let spec;
   try { spec = buildSpec(); }
-  catch (error) { state.error = error.message; render(); return; }
+  catch (error) {
+    state.error = error.message; state.errorStage = error.stage || null;
+    if (error.stage) state.openStage = error.stage;
+    render(); return;
+  }
   const request = { dataset_id: state.source.dataset_id, table: state.table || null, spec };
+  const key = currentKey();
   return withBusy(async () => {
     state.result = await api("/api/run", { ...request, paradigm: state.paradigm });
-    state.lastRun = request; state.scaling = null;
+    state.lastRun = request; state.scaling = null; state.ranKey = key; state.openStage = null;
     // Measuring stages costs about six runs; start it only when that is quick.
     const runSeconds = state.result.runs.reduce((total, r) => total + r.elapsed_ms, 0) / 1000;
     state.profile = runSeconds < 1 ? { loading: true } : { ready: true, estimate: Math.max(2, Math.round(runSeconds * 7)) };
@@ -1069,7 +1254,7 @@ function stageBars(rows, format, noun) {
     return h("div", { class: "stage-row" },
       h("div", { class: "stage-name" }, row.label, row.note ? h("span", { class: "stage-share" }, row.note) : null),
       h("div", { class: "sbars" }, bar("fn", "Functional", row.fn), bar("imp", "Imperative", row.imp)),
-      h("div", { class: "ratio" }, ratioNode(row.fn, row.imp, noun)));
+      h("div", { class: "ratio" }, noun === "slower" && Math.max(row.fn, row.imp) < 1e-5 ? "Nothing to do" : ratioNode(row.fn, row.imp, noun)));
   }));
 }
 function stageRows(fnStages, impStages, key) {
@@ -1143,11 +1328,31 @@ function growthCell(exponent) {
   return h("td", { title: raw }, "n", h("sup", {}, exponent.toFixed(2)), h("span", { class: "growth-word" }, word));
 }
 
+const DIFFERENCES = [
+  ["Data", "Never changes a table; every step returns a new one", "Changes one working copy in place"],
+  ["Filter rows", "Boolean masks combined with reduce", "for loop over rows, keeps matching positions"],
+  ["Missing values", "reduce over columns; copies the table each time", "Fills each column in place"],
+  ["Aggregate", "groupby expression", "Dictionaries of totals, counts, min, max"],
+  ["Statistics", "statistics.mean / median / variance", "sorted() and running sums"],
+  ["Cost", "High fixed cost per call, tiny per row (compiled pandas)", "No fixed cost, high per row (Python loop)"],
+  ["Faster on", "Larger data (from about 100 rows)", "Tiny data; filling missing values"],
+];
+function renderDifferences() {
+  return h("div", { class: "panel" },
+    h("h2", {}, "How they differ"),
+    h("p", { class: "sub" }, "Same results, computed differently."),
+    h("div", { class: "table-wrap", style: "max-height:none" }, h("table", { class: "cx" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col" }, "Functional"), h("th", { scope: "col" }, "Imperative"))),
+      h("tbody", {}, DIFFERENCES.map(([topic, fn, imp]) => h("tr", {}, h("th", { scope: "row" }, topic), h("td", {}, fn), h("td", {}, imp)))))));
+}
+
 function renderCompare() {
-  const profile = state.profile;
+  return [renderDifferences(), ...renderMeasurements(state.profile)];
+}
+function renderMeasurements(profile) {
   if (profile && profile.ready) {
     return [h("div", { class: "panel" }, h("h2", {}, "Stage by stage"),
-      h("p", { class: "sub" }, "This dataset takes a while to run, so the detailed measurement waits for you. It runs each stage of both implementations several times, then once more to trace memory."),
+      h("p", { class: "sub" }, "Larger dataset: measuring takes a while, so it starts when you ask."),
       profileButton())];
   }
   if (!profile || profile.loading) {
@@ -1170,49 +1375,41 @@ function renderStages(profile) {
   }
   return h("div", { class: "panel" },
     h("h2", {}, "Stage by stage"),
-    h("p", { class: "sub" }, isTime
-      ? `Fastest of ${fn.repeats} functional and ${imp.repeats} imperative runs on the loaded data. Bars compare the two implementations within each stage; read the numbers to compare stages.`
-      : "Extra memory each stage allocated at its peak, beyond its input, measured with Python's tracemalloc in a separate run."),
+    h("p", { class: "sub" }, isTime ? `Fastest of ${fn.repeats} runs each.` : "Extra memory at each stage's peak."),
     h("div", { class: "toolbar" }, legend(),
       toggle("stage-metric", [["time", "Time"], ["memory", "Memory"]], state.stageMetric, (v) => { state.stageMetric = v; renderResults(); })),
     stageBars(rows, isTime ? fmtMs : fmtBytes, isTime ? "slower" : "more memory"),
-    isTime ? h("div", { class: "sub", style: "margin:14px 0 0" },
-      std ? h("p", { style: "margin:0 0 6px" }, "Standardize dominates both runs; most of it is date parsing, which is shared code that both implementations call, so it says little about the paradigms.") : null,
-      profile.symbols.n < 2000 ? h("p", { style: "margin:0" }, `With only ${fmt(profile.symbols.n)} rows, each pandas call's fixed overhead decides these times, so the vectorized functional stages can lose to plain Python loops. Measure scaling below to see the imperative loops grow with the rows while the vectorized stages stay nearly flat.`) : null) : null);
+    isTime ? h("p", { class: "sub", style: "margin:14px 0 0" },
+      profile.symbols.n < 100
+        ? `Only ${fmt(profile.symbols.n)} rows: pandas' fixed cost per call dominates, so imperative wins here. Measure scaling to see it flip.`
+        : "Standardize is mostly shared date-parsing code, so it is similar for both.") : null);
 }
 
 function renderComplexity(profile) {
   const sym = profile.symbols;
-  const names = [["n", "rows"], ["m", "columns"], ["k", "filter conditions"], ["f", "filled columns"], ["c", "computed columns"], ["g", "groups"], ["s", "statistics columns"], ["p", "trend periods"]];
-  const badge = (text) => h("span", { class: "badge" }, info(), text);
-  const cell = (entry) => entry ? h("td", {},
-    h("p", { class: "technique" }, entry.technique),
-    h("div", { class: "cost" }, h("span", {}, "Time"), h("code", {}, entry.time), h("span", {}, "Extra space"), h("code", {}, entry.space))) : h("td", {}, "–");
-  const stages = profile.paradigms.functional.stages;
+  const names = [["n", "rows"], ["m", "columns"], ["k", "filters"], ["f", "filled columns"], ["c", "computed columns"], ["g", "groups"], ["s", "statistics columns"], ["p", "periods"]];
+  const cost = (entry, key) => h("td", { title: entry ? entry[key] : "" }, entry ? h("code", {}, bigO(entry[key])) : "\u2013");
   return h("div", { class: "panel" },
-    h("h2", {}, "Big-O complexity"),
-    h("p", { class: "sub" }, "Worst-case cost of each stage, read from each implementation's code. Big-O hides constant factors: the same O(n) can be a compiled pandas loop or an interpreted Python loop, and that is the difference the measured times show."),
-    h("p", { class: "symbols" }, "For this run: ", names.map(([k, label], i) => [i ? ", " : "", h("code", {}, `${k} = ${fmt(sym[k])}`), ` ${label}`]), "."),
-    h("div", { class: "table-wrap", style: "max-height:none" }, h("table", { class: "cx" },
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Stage"), h("th", { scope: "col" }, "Functional"), h("th", { scope: "col" }, "Imperative"))),
-      h("tbody", {}, stages.map((st) => {
+    h("h2", {}, "Big-O"),
+    h("p", { class: "sub" }, "Same Big-O can still be very different in speed: compiled loops against Python loops."),
+    h("p", { class: "symbols" }, names.map(([k, label], i) => [i ? ", " : "", h("code", {}, `${k} = ${fmt(sym[k])}`), ` ${label}`])),
+    h("div", { class: "table-wrap", style: "max-height:none" }, h("table", {},
+      h("thead", {},
+        h("tr", {}, h("th", { scope: "col", rowspan: 2 }, "Stage"), h("th", { scope: "colgroup", colspan: 2 }, "Functional"), h("th", { scope: "colgroup", colspan: 2 }, "Imperative")),
+        h("tr", {}, h("th", { scope: "col" }, "Time"), h("th", { scope: "col" }, "Space"), h("th", { scope: "col" }, "Time"), h("th", { scope: "col" }, "Space"))),
+      h("tbody", {}, profile.paradigms.functional.stages.map((st) => {
         const fnEntry = profile.complexity.functional[st.stage], impEntry = profile.complexity.imperative[st.stage];
-        const timeDiffers = fnEntry && impEntry && bigO(fnEntry.time) !== bigO(impEntry.time);
-        const spaceDiffers = fnEntry && impEntry && bigO(fnEntry.space) !== bigO(impEntry.space);
-        const note = profile.shared_notes[st.stage];
+        const differs = fnEntry && impEntry && (bigO(fnEntry.time) !== bigO(impEntry.time) || bigO(fnEntry.space) !== bigO(impEntry.space));
         return h("tr", {},
-          h("th", { scope: "row" }, st.label,
-            timeDiffers ? h("div", {}, badge("Different time")) : null,
-            spaceDiffers ? h("div", {}, badge("Different space")) : null,
-            note ? h("div", { class: "shared" }, note) : null),
-          cell(fnEntry), cell(impEntry));
+          h("th", { scope: "row" }, st.label, differs ? h("div", {}, h("span", { class: "badge" }, info(), "Differs")) : null),
+          cost(fnEntry, "time"), cost(fnEntry, "space"), cost(impEntry, "time"), cost(impEntry, "space"));
       })))));
 }
 
 function renderScaling() {
   const scaling = state.scaling;
   const intro = [h("h2", {}, "Scaling"),
-    h("p", { class: "sub" }, "Runs both pipelines on 2×, 4×, 8×… copies of your dataset: the same values, gaps, groups and periods, only more rows. Then it fits how time and memory grow. Takes up to about 15 seconds.")];
+    h("p", { class: "sub" }, "Runs 2×, 4×, 8×… copies of your data to see how cost grows. About 10 seconds.")];
   const button = (text, disabled = false) => h("button", { class: "btn", type: "button", data: { key: "scaling" }, disabled, onclick: loadScaling }, text);
   if (!scaling) return h("div", { class: "panel" }, intro, button("Measure scaling"));
   if (scaling.loading) return h("div", { class: "panel" }, intro, button("Measuring…", true));
@@ -1234,7 +1431,7 @@ function renderScaling() {
       chartBlock("Time for the whole run", seriesOf((p) => p.seconds), fmtMs),
       chartBlock("Peak extra memory", seriesOf((p) => p.peak_bytes), fmtBytes)),
     h("h3", { style: "margin:22px 0 4px;font-size:15px" }, "Measured growth"),
-    h("p", { class: "sub" }, "How cost grows with rows, as n to a power fitted on a log–log scale: 1 means doubling the rows doubles the cost. This is a measurement, not Big-O; at these sizes fixed overheads flatten small stages, and n and n log n look alike."),
+    h("p", { class: "sub" }, "n¹ means doubling the rows doubles the cost; flat means only fixed overhead."),
     h("div", { class: "table-wrap", style: "max-height:none" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "What grows"), ...PARADIGMS.map(([, , label]) => h("th", { scope: "col" }, label)))),
       h("tbody", {},
@@ -1276,7 +1473,7 @@ function renderResult(result) {
       h("div", { class: "panel-head" }, h("div", {}, h("h2", {}, valueName), h("p", { class: "sub" }, `By ${t.date}; periods with no rows are left out`)), toggle), holder));
   }
   if (charts.length) out.push(h("div", { class: "charts" }, charts));
-  else out.push(h("div", { class: "panel" }, h("h2", {}, "Charts"), h("p", { class: "sub", style: "margin:0" }, "Turn on Aggregate for a bar chart, or Trend over time for a line chart.")));
+  else out.push(h("div", { class: "panel" }, h("h2", {}, "Charts"), h("p", { class: "sub", style: "margin:0" }, "No chart: this dataset needs a text column to group by (stage 6) and a date column for the trend (stage 7).")));
 
   const summary = Object.entries(r.summary);
   if (summary.length) {
@@ -1314,10 +1511,24 @@ function renderPreview() {
   const p = state.preview;
   return h("div", { class: "panel" },
     h("h2", {}, "Dataset preview"),
-    h("p", { class: "sub" }, `${fmt(p.rows)} rows, ${p.columns.length} columns${state.standardize ? ", after standardization" : ""}. Set up the stages on the left, then run.`),
+    h("p", { class: "sub" }, `First rows${state.standardize ? ", after standardization" : ""}. Defaults already give you a bar and a line chart: press Run.`),
     h("div", { class: "columns" }, p.columns.map((c) => h("span", { class: "chip" }, c.name, h("span", { class: "kind" }, c.kind),
       c.missing ? h("span", { class: "gap" }, `${c.missing} missing`) : null))),
     dataTable(p.head));
+}
+
+function renderStart() {
+  const formats = state.info ? state.info.formats.map((f) => f.toUpperCase()).join(", ") : "CSV, JSON";
+  const picker = h("input", { type: "file", class: "sr-only", id: "start-file", onchange: (event) => uploadFile(event.target.files[0]) });
+  return h("div", { class: "start" },
+    h("h2", {}, "Pick a dataset"),
+    h("p", {}, "Run the same pipeline written twice, once functional and once imperative, and compare results, speed, memory and Big-O."),
+    h("div", { class: "samples" }, (state.info ? state.info.samples : []).map((name) =>
+      h("button", { class: "sample", type: "button", data: { key: `sample-${name}` }, onclick: () => loadSample(name) },
+        h("b", {}, name), h("span", {}, sampleLabel(name))))),
+    h("div", { class: "drop", id: "drop" },
+      `Or drop a ${formats} file here`, picker,
+      h("label", { class: "btn small", for: "start-file" }, "Browse")));
 }
 
 function renderResults() {
@@ -1326,26 +1537,37 @@ function renderResults() {
   const root = document.getElementById("results");
   root.classList.toggle("busy", state.busy);
   const parts = [];
-  if (state.error) parts.push(h("div", { class: "alert", role: "alert" }, cross(), h("p", {}, h("b", {}, "Could not complete that. "), state.error)));
   if (state.result) parts.push(...renderResult(state.result));
   else if (state.preview) parts.push(renderPreview());
-  else if (!state.busy || !state.source) {
-    const formats = state.info ? state.info.formats.map((f) => f.toUpperCase()).join(", ") : "CSV, JSON";
-    parts.push(h("div", { class: "panel empty" }, h("strong", {}, "Load a dataset to begin"),
-      `Pick one of the samples on the left, or upload your own ${formats} file. Then press "Use demo settings" to fill in a complete example pipeline.`));
-  }
+  else if (!state.source) parts.push(renderStart());
   root.replaceChildren(...parts);
 }
 
 function render() {
   const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
-  renderBuilder();
+  renderTopbar();
+  renderPipeline();
+  renderNotice();
   renderResults();
   if (key) {
     const again = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
     if (again) again.focus();
   }
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); }
+});
+// Drop a file anywhere on the page to load it.
+let dragDepth = 0;
+document.addEventListener("dragenter", (event) => { if (event.dataTransfer.types.includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); });
+document.addEventListener("dragover", (event) => event.preventDefault());
+document.addEventListener("drop", (event) => {
+  event.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  const file = event.dataTransfer.files[0];
+  if (file) uploadFile(file);
+});
 
 (async () => {
   try { state.info = await api("/api/info"); }

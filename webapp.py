@@ -24,7 +24,7 @@ def build_app() -> WebApplication:
     demo_db = store.root / "demo_sales.db"
     sales = create_repository(SAMPLE_CSV).read()
     create_repository(demo_db, "sales").write(sales)
-    create_repository(demo_db, "regions").write(
+    create_repository(demo_db, "sales_regions").write(
         sales[["Region"]].dropna().drop_duplicates().reset_index(drop=True)
     )
     samples = {"sales.csv": SAMPLE_CSV, "sales.json": SAMPLE_JSON, "demo_sales.db": demo_db}
