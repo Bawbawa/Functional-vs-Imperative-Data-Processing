@@ -1,0 +1,18 @@
+{
+  "standardize": true,
+  "missing": {
+    "sales": {"strategy": "mean"},
+    "region": {"strategy": "unknown"}
+  },
+  "filters": [{"column": "sales", "operator": ">", "value": 0}],
+  "computed_columns": [
+    {"type": "arithmetic", "name": "unit_price", "left": "sales", "operator": "/", "right": "quantity"},
+    {"type": "growth", "name": "sales_growth", "column": "sales", "order_by": "order_date", "group_by": "region"}
+  ],
+  "aggregation": {"group_by": "region", "column": "sales", "function": "sum"},
+  "analysis": {
+    "columns": ["sales", "quantity"],
+    "correlation": ["sales", "quantity"],
+    "trend": {"date": "order_date", "column": "sales", "frequency": "D"}
+  }
+}
