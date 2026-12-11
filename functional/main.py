@@ -1,6 +1,6 @@
 """Launch the functional pipeline (interactive or command-line)."""
 
-from common.app import main as run_app
+from presentation.app import main as run_app
 
 
 def main():

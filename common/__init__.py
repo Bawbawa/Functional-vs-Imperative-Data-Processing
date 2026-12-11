@@ -1,1 +1,1 @@
-"""Shared I/O and validation; processing algorithms live in each paradigm."""
+"""Side-effect-free validation helpers shared by both processing styles."""

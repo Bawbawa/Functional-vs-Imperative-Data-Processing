@@ -1,21 +1,8 @@
-import importlib
 import json
 import subprocess
 import sys
 
-import pandas as pd
 import pytest
-
-
-@pytest.mark.parametrize("paradigm", ["functional", "imperative"])
-@pytest.mark.parametrize("format,suffix", [("csv", ".csv"), ("json", ".json"), ("sqlite", ".db")])
-def test_round_trip(tmp_path, paradigm, format, suffix):
-    loader = importlib.import_module(f"{paradigm}.loaders")
-    saver = importlib.import_module(f"{paradigm}.saver")
-    source = pd.DataFrame({"sales": [1.5, 2.5], "region": ["a", "b"]})
-    path = tmp_path / ("data" + suffix)
-    saver.save_dataset(source, path, format, "sales")
-    pd.testing.assert_frame_equal(loader.load_dataset(path, format, "sales"), source)
 
 
 @pytest.mark.parametrize("paradigm", ["functional", "imperative"])
@@ -76,9 +63,56 @@ def test_interactive_workflow(tmp_path, paradigm):
 
 
 @pytest.mark.parametrize("paradigm", ["functional", "imperative"])
-def test_missing_sqlite_does_not_create_database(tmp_path, paradigm):
-    loader = importlib.import_module(f"{paradigm}.loaders")
-    path = tmp_path / "missing.db"
-    with pytest.raises(Exception):
-        loader.load_dataset(path, "sqlite", "sales")
-    assert not path.exists()
+@pytest.mark.parametrize("suffix", [".csv", ".json", ".db"])
+def test_cli_uses_repository_for_each_source(tmp_path, paradigm, suffix):
+    import pandas as pd
+
+    from bootstrap import create_repository
+
+    source = tmp_path / ("source" + suffix)
+    create_repository(source, "sales").write(pd.DataFrame({" Sales ": [10, 20]}))
+    output = tmp_path / "results"
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            f"{paradigm}.main",
+            str(source),
+            "--table",
+            "sales",
+            "--output",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert run.returncode == 0, run.stderr
+    assert pd.read_csv(output / "processed.csv")["sales"].tolist() == [10, 20]
+
+
+def test_cli_reports_repository_error_without_database_traceback(tmp_path):
+    run = subprocess.run(
+        [sys.executable, "-m", "functional.main", str(tmp_path / "absent.db"), "--table", "sales"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert run.returncode != 0
+    assert "Cannot read table" in run.stderr
+    assert "Traceback" not in run.stderr
+    assert not (tmp_path / "absent.db").exists()
+
+
+def test_demo_database_creation_uses_repository_and_refuses_overwrite(tmp_path):
+    from bootstrap import create_repository
+
+    path = tmp_path / "demo.db"
+    command = [sys.executable, "Create_SQLiteDB.py", str(path)]
+    run = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    assert run.returncode == 0, run.stderr
+    assert len(create_repository(path, "sales").read()) == 8
+    original = path.read_bytes()
+    run = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    assert run.returncode != 0
+    assert path.read_bytes() == original
