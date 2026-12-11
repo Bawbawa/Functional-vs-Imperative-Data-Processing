@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from application.ports import StorageError
+from application.ports import InvalidStorageTargetError, StorageError
 
 _TABLES_QUERY = """
     SELECT name FROM sqlite_master
@@ -16,31 +16,47 @@ _TABLES_QUERY = """
 """
 
 
+def _connect_read_only(path: Path) -> sqlite3.Connection:
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+
+
+def _quote_table_identifier(table: str | None) -> str:
+    if not table or not table.strip() or "\x00" in table:
+        raise InvalidStorageTargetError(
+            "A non-empty SQLite table name without NUL characters is required."
+        )
+    # SQL parameters cannot bind identifiers; quote the complete identifier.
+    return '"' + table.replace('"', '""') + '"'
+
+
 @dataclass(frozen=True)
-class SQLiteRepository:
+class SQLiteTableCatalog:
+    """Dedicated database-level table catalog adapter (ISP/SRP)."""
+
     path: Path
-    table: str | None = None
-
-    def _table_identifier(self) -> str:
-        if not self.table or "\x00" in self.table:
-            raise ValueError("A non-empty SQLite table name without NUL characters is required.")
-        # SQL parameters cannot bind identifiers; quote the complete identifier.
-        return '"' + self.table.replace('"', '""') + '"'
-
-    def _connect_read_only(self):
-        return sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)
 
     def list_tables(self) -> list[str]:
         try:
-            with closing(self._connect_read_only()) as connection:
+            with closing(_connect_read_only(self.path)) as connection:
                 return [row[0] for row in connection.execute(_TABLES_QUERY).fetchall()]
         except sqlite3.Error as error:
             raise StorageError(f"Cannot list tables in {self.path}: {error}") from error
 
+
+@dataclass(frozen=True)
+class SQLiteRepository:
+    """Table-level dataset persistence adapter."""
+
+    path: Path
+    table: str | None = None
+
+    def list_tables(self) -> list[str]:
+        return SQLiteTableCatalog(self.path).list_tables()
+
     def read(self) -> pd.DataFrame:
-        identifier = self._table_identifier()
+        identifier = _quote_table_identifier(self.table)
         try:
-            with closing(self._connect_read_only()) as connection:
+            with closing(_connect_read_only(self.path)) as connection:
                 return pd.read_sql_query(f"SELECT * FROM {identifier}", connection)
         except (sqlite3.Error, pd.errors.DatabaseError) as error:
             raise StorageError(
@@ -48,7 +64,7 @@ class SQLiteRepository:
             ) from error
 
     def write(self, dataset: pd.DataFrame) -> Path:
-        self._table_identifier()
+        _quote_table_identifier(self.table)
         try:
             # sqlite3's transaction context does not close the connection.
             with closing(sqlite3.connect(self.path)) as connection, connection:

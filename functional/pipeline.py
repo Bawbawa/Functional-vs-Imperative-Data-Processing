@@ -1,5 +1,7 @@
 """Pure pipeline: (DataFrame, specification) -> results, with no I/O."""
 
+from common.validation import validate_pipeline_spec
+
 from .analysis import correlation, summarize, trend
 from .missing_values import analyze_missing_values, apply_column_strategies, apply_global_action
 from .standardization import standardize_dataset
@@ -13,6 +15,7 @@ def _clean(dataset, missing):
 
 
 def run_pipeline(dataset, spec):
+    validate_pipeline_spec(spec)
     standardized = (
         standardize_dataset(dataset) if spec.get("standardize", True) else dataset.copy(deep=True)
     )

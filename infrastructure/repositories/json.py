@@ -14,7 +14,7 @@ class JsonRepository:
 
     def read(self) -> pd.DataFrame:
         try:
-            return pd.read_json(self.path)
+            return pd.read_json(self.path, encoding="utf-8")
         except (OSError, ValueError) as error:
             raise StorageError(f"Cannot read JSON {self.path}: {error}") from error
 

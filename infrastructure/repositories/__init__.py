@@ -2,6 +2,6 @@
 
 from .csv import CsvRepository
 from .json import JsonRepository
-from .sqlite import SQLiteRepository
+from .sqlite import SQLiteRepository, SQLiteTableCatalog
 
-__all__ = ["CsvRepository", "JsonRepository", "SQLiteRepository"]
+__all__ = ["CsvRepository", "JsonRepository", "SQLiteRepository", "SQLiteTableCatalog"]
