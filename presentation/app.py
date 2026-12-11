@@ -11,7 +11,7 @@ from application.runtime import ApplicationRuntime
 from application.service import list_tables, load_dataset, save_dataset
 
 from . import prompts
-from .interactive import analyze
+from .interactive import analyze, offer_aggregation_chart
 from .paths import build_output_path
 
 
@@ -123,6 +123,7 @@ def interactive(runtime: ApplicationRuntime) -> None:
             print(cleaned.to_string(index=False))
             if aggregated is not None:
                 print("\nAggregation:\n", aggregated.to_string(index=False))
+                offer_aggregation_chart(aggregated)
             analyze(cleaned, style.analysis)
             _save_interactive_outputs(runtime, source, table, cleaned, aggregated)
             return

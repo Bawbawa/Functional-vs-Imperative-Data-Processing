@@ -1,8 +1,8 @@
 """Capabilities needed by presentation, independent of either processing implementation."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from dataclasses import dataclass, field
+from typing import Any, Protocol, TypedDict, runtime_checkable
 
 import pandas as pd
 
@@ -30,6 +30,12 @@ class MissingValues(Protocol):
 class Transformations(Protocol):
     def parse_condition_value(self, series: pd.Series, value: Any, /) -> Any: ...
     def is_numeric_column(self, series: pd.Series, /) -> bool: ...
+    def filter_rows(
+        self, dataset: pd.DataFrame, conditions: Sequence[Mapping[str, Any]], /
+    ) -> pd.DataFrame: ...
+    def aggregate(
+        self, dataset: pd.DataFrame, group_by: str, column: str, function: str, /
+    ) -> pd.DataFrame: ...
     def compute_columns(
         self, dataset: pd.DataFrame, specs: Sequence[Mapping[str, Any]], /
     ) -> pd.DataFrame: ...
@@ -49,6 +55,18 @@ class Analysis(Protocol):
     ) -> pd.DataFrame: ...
 
 
+class StageComplexity(TypedDict):
+    """How one pipeline stage is implemented and what it costs, per paradigm.
+
+    Symbols: n rows, m columns, k filter conditions, f filled columns, c computed
+    columns, g groups, s statistics columns, p trend periods.
+    """
+
+    technique: str
+    time: str
+    space: str
+
+
 @dataclass(frozen=True)
 class ProcessingStyle:
     pipeline: ProcessingPipeline
@@ -56,3 +74,4 @@ class ProcessingStyle:
     standardize: Callable[[pd.DataFrame], pd.DataFrame]
     transform: Transformations
     analysis: Analysis
+    complexity: Mapping[str, StageComplexity] = field(default_factory=dict)

@@ -11,6 +11,21 @@ from application.processing import Analysis
 from .charts import save_chart
 
 
+def offer_aggregation_chart(
+    aggregated: pd.DataFrame | None, chart_writer: ChartWriter = save_chart
+) -> None:
+    """Offer a bar chart of the aggregation table, mirroring the batch --charts export."""
+    if aggregated is None or aggregated.empty:
+        return
+    path = input("Save aggregation bar chart to a new PNG path (Enter to skip): ").strip()
+    if not path:
+        return
+    if Path(path).exists():
+        raise ValueError("Chart output already exists.")
+    chart_writer(aggregated, aggregated.columns[0], aggregated.columns[1], path, "bar")
+    print("Saved chart:", path)
+
+
 def analyze(
     dataset: pd.DataFrame,
     analysis: Analysis,
@@ -41,3 +56,4 @@ def analyze(
             if Path(path).exists():
                 raise ValueError("Chart output already exists.")
             chart_writer(frame, "period", "total", path, "line")
+            print("Saved chart:", path)

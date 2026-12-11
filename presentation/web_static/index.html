@@ -1,0 +1,1357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functional vs. imperative data pipeline</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #eef1f5;
+  --surface: #ffffff;
+  --sunken: #f5f7fa;
+  --ink: #172033;
+  --ink-2: #566173;
+  --line: #dde2e9;
+  --grid: #e9edf1;
+  --axis: #c2c8d0;
+  --fn: #257de0;
+  --imp: #f47230;
+  --data: #00b894;
+  --data-ink: #00785f;
+  --ok: #0b6b1c;
+  --ok-bg: #e5f3e8;
+  --bad: #b3261e;
+  --bad-bg: #fbe9e7;
+  --focus: #257de0;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Code", "Cascadia Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0f131b;
+    --surface: #171c26;
+    --sunken: #1c2230;
+    --ink: #e8ecf2;
+    --ink-2: #9aa4b5;
+    --line: #2b3242;
+    --grid: #252c39;
+    --axis: #475063;
+    --fn: #338ced;
+    --imp: #e76624;
+    --data: #00a888;
+    --data-ink: #3fd0ad;
+    --ok: #6fd47a;
+    --ok-bg: #15301c;
+    --bad: #ff8f86;
+    --bad-bg: #3b1b1a;
+    --focus: #6aabf1;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--page); }
+body {
+  margin: 0; color: var(--ink); font: 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Masthead: the two lanes are the identity of the whole page */
+.masthead {
+  display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end;
+  padding: 28px 32px 22px; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.masthead h1 {
+  margin: 0; font: 600 28px/1.15 var(--display); letter-spacing: -0.01em;
+}
+.masthead h1 .vs { color: var(--ink-2); font-weight: 400; }
+.masthead p { margin: 6px 0 0; color: var(--ink-2); max-width: 62ch; }
+.lane-key { display: flex; gap: 18px; color: var(--ink-2); font-size: 13px; }
+.lane-key span { display: inline-flex; align-items: center; gap: 8px; }
+.key { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+.key.fn { background: var(--fn); } .key.imp { background: var(--imp); }
+
+.layout {
+  display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr);
+  gap: 24px; padding: 24px 32px 48px; align-items: start;
+}
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; padding: 16px; }
+  .masthead { grid-template-columns: 1fr; padding: 20px 16px; }
+}
+
+/* Builder: a vertical track because the pipeline really is a sequence */
+.builder {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 0 0; position: sticky; top: 16px; max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column;
+}
+@media (max-width: 980px) { .builder { position: static; max-height: none; } }
+.stages { overflow-y: auto; padding: 8px 20px 4px; }
+.stage { position: relative; padding: 0 0 18px 38px; }
+.stage::before {
+  content: ""; position: absolute; left: 11px; top: 28px; bottom: 0; width: 1px; background: var(--line);
+}
+.stage:last-child::before { display: none; }
+.stage > .num {
+  position: absolute; left: 0; top: 2px; width: 23px; height: 23px; border-radius: 50%;
+  border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2);
+  display: grid; place-items: center; font-size: 12px; font-weight: 600;
+}
+.stage.done > .num { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.stage h2 { margin: 2px 0 2px; font-size: 15px; font-weight: 600; }
+.stage .hint { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
+.stage.disabled { opacity: 0.5; pointer-events: none; }
+
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.item {
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px; margin-bottom: 8px;
+}
+.item .row:last-child { margin-bottom: 0; }
+select, input[type="text"] {
+  min-width: 0; flex: 1 1 110px; height: 34px; padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+}
+select.narrow { flex: 0 0 auto; min-width: 64px; }
+label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+label.check input { width: 16px; height: 16px; accent-color: var(--fn); margin: 0; }
+.field-label { font-size: 12px; color: var(--ink-2); flex: 0 0 100%; margin-bottom: -2px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
+
+.btn {
+  height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--surface); cursor: pointer; white-space: nowrap;
+}
+.btn:hover { background: var(--sunken); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 8px; }
+.btn.quiet:hover { color: var(--ink); }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
+.btn.primary:hover { opacity: 0.9; background: var(--ink); }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
+.file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.run-bar {
+  border-top: 1px solid var(--line); padding: 14px 20px 16px; display: grid; gap: 10px;
+  background: var(--surface); border-radius: 0 0 10px 10px;
+}
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; padding: 2px; gap: 2px; }
+.segmented button {
+  border: 0; background: transparent; border-radius: 5px; height: 30px; cursor: pointer; color: var(--ink-2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px;
+}
+.segmented button[aria-pressed="true"] { background: var(--sunken); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.run-actions { display: flex; gap: 8px; }
+.run-actions .primary { flex: 1; }
+
+/* Results */
+.results { display: grid; gap: 20px; transition: opacity 0.15s; }
+.results.busy { opacity: 0.5; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px;
+  min-width: 0;
+}
+.panel h2 { margin: 0 0 4px; font: 600 17px/1.3 var(--display); }
+.panel .sub { margin: 0 0 14px; color: var(--ink-2); font-size: 13px; }
+.panel-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; flex-wrap: wrap; }
+.empty { padding: 48px 24px; text-align: center; color: var(--ink-2); }
+.empty strong { display: block; color: var(--ink); font-size: 18px; margin-bottom: 6px; font-family: var(--display); }
+
+.alert {
+  border-radius: 10px; padding: 12px 16px; background: var(--bad-bg); color: var(--bad);
+  border: 1px solid currentColor; display: flex; gap: 10px; align-items: start;
+}
+.alert p { margin: 0; color: var(--ink); }
+.alert b { color: var(--bad); }
+
+/* Race lanes */
+.race { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: center; }
+@media (max-width: 760px) { .race { grid-template-columns: 1fr; } }
+.lanes { display: grid; gap: 14px; }
+.lane { display: grid; grid-template-columns: 96px minmax(0, 1fr) 84px; align-items: center; gap: 12px; }
+.lane .name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.lane .track { height: 20px; border-radius: 0 4px 4px 0; position: relative; }
+.lane .track::before { content: ""; position: absolute; left: 0; top: -4px; bottom: -4px; width: 1px; background: var(--axis); }
+.lane .bar { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.lane.fn .bar { background: var(--fn); } .lane.imp .bar { background: var(--imp); }
+.lane .ms { font-variant-numeric: tabular-nums; text-align: right; }
+.lane.skipped .name, .lane.skipped .ms { color: var(--ink-2); font-weight: 400; }
+.verdict { border-radius: 8px; padding: 12px 14px; display: flex; gap: 10px; align-items: start; }
+.verdict.ok { background: var(--ok-bg); }
+.verdict.bad { background: var(--bad-bg); }
+.verdict.none { background: var(--sunken); }
+.verdict svg { flex: 0 0 20px; margin-top: 1px; }
+.verdict.ok svg { color: var(--ok); } .verdict.bad svg { color: var(--bad); } .verdict.none svg { color: var(--ink-2); }
+.verdict strong { display: block; }
+.verdict span { font-size: 13px; color: var(--ink-2); }
+.verdict ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font: 600 26px/1.2 var(--display); margin-top: 2px; }
+.tile .note { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+.chart { width: 100%; min-height: 260px; position: relative; }
+.chart svg { display: block; overflow: visible; }
+.chart text { font-family: var(--font); }
+.tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.value-label { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.baseline { stroke: var(--axis); stroke-width: 1; }
+.mark { fill: var(--data); }
+.mark, .value-label { pointer-events: none; }
+.hit { fill: transparent; cursor: default; }
+.hit:focus { outline: none; }
+.hit:focus-visible + .mark, .hit:hover + .mark { fill: var(--data-ink); }
+.crosshair { stroke: var(--axis); stroke-width: 1; }
+.tooltip {
+  position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+  box-shadow: 0 6px 20px rgb(15 19 27 / 0.16); display: none; min-width: 120px;
+}
+.tooltip .t-value { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.tooltip .t-label { color: var(--ink-2); }
+.tooltip .key { background: var(--data); width: 12px; height: 2px; }
+.tooltip .key.fn { background: var(--fn); } .tooltip .key.imp { background: var(--imp); }
+.tooltip .t-name { color: var(--ink-2); font-weight: 400; font-size: 12px; }
+
+/* Head-to-head metrics */
+.metric + .metric { margin-top: 18px; }
+.metric-title { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.metric-title b { color: var(--ink); font-weight: 600; }
+.pending { color: var(--ink-2); font-size: 13px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -4px; }
+.tabs button {
+  border: 0; background: none; padding: 10px 14px; color: var(--ink-2); cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 600;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs button:hover { color: var(--ink); }
+
+/* Stage-by-stage bars: the two implementations compared within each stage */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin: 0 0 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar .legend { margin: 0; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; padding: 2px; gap: 2px; }
+.toggle button { border: 0; background: transparent; border-radius: 5px; height: 28px; padding: 0 12px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.toggle button[aria-pressed="true"] { background: var(--sunken); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.stage-rows { display: grid; gap: 4px; }
+.stage-row {
+  display: grid; grid-template-columns: 140px minmax(0, 1fr) 190px; gap: 16px; align-items: center;
+  padding: 8px 0; border-top: 1px solid var(--grid);
+}
+.stage-row:first-child { border-top: 0; }
+.stage-row .stage-name { font-weight: 600; font-size: 14px; }
+.stage-row .stage-share { color: var(--ink-2); font-size: 12px; font-weight: 400; display: block; }
+.sbars { display: grid; gap: 5px; }
+.sbar { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 10px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sbar .strack { height: 10px; }
+.sbar .sfill { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.sbar.fn .sfill { background: var(--fn); } .sbar.imp .sfill { background: var(--imp); }
+.ratio { font-size: 13px; color: var(--ink-2); }
+.ratio b { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) {
+  .stage-row { grid-template-columns: 1fr; gap: 6px; }
+}
+
+/* Complexity table */
+.cx th, .cx td { white-space: normal; vertical-align: top; }
+.cx td { min-width: 220px; }
+.cx td:first-child { min-width: 130px; }
+.cx .technique { margin: 0 0 6px; }
+.cx .cost { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 12.5px; }
+.cx .cost span { color: var(--ink-2); }
+.cx code { font-size: 12px; }
+.cx .shared { color: var(--ink-2); font-size: 12px; margin-top: 6px; }
+.badge {
+  display: inline-flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 600; margin-top: 6px;
+  padding: 1px 8px 1px 6px; border-radius: 999px; background: var(--sunken); border: 1px solid var(--line);
+}
+.badge svg { width: 14px; height: 14px; }
+.symbols { font-size: 13px; color: var(--ink-2); margin: 0 0 12px; }
+.symbols code { color: var(--ink); }
+.growth-word { color: var(--ink-2); font-size: 12px; display: block; }
+
+.table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 7px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { position: sticky; top: 0; background: var(--sunken); font-weight: 600; z-index: 1; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.null { color: var(--ink-2); }
+tbody tr:last-child td { border-bottom: 0; }
+
+.columns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip {
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px;
+  display: inline-flex; gap: 6px; align-items: center; background: var(--sunken);
+}
+.chip .kind { color: var(--ink-2); }
+.chip .gap { color: var(--bad); font-weight: 600; }
+pre.spec {
+  margin: 0; background: var(--sunken); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px; overflow: auto; max-height: 320px; font: 12.5px/1.5 var(--mono);
+}
+code { font-family: var(--mono); font-size: 0.92em; background: var(--sunken); padding: 1px 5px; border-radius: 4px; }
+details summary { cursor: pointer; font-weight: 600; }
+.loaded { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.loaded b { color: var(--ink); font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div>
+    <h1>Functional <span class="vs">vs.</span> imperative data pipeline</h1>
+    <p>Load a dataset, set up each stage, and run both implementations on the same input.
+      The page checks that their results agree and shows how long each one took.</p>
+  </div>
+  <div class="lane-key" aria-hidden="true">
+    <span><i class="key fn"></i>Functional</span>
+    <span><i class="key imp"></i>Imperative</span>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="builder" aria-label="Pipeline settings">
+    <div class="stages" id="stages"></div>
+    <div class="run-bar" id="run-bar"></div>
+  </aside>
+  <section class="results" id="results" aria-live="polite"></section>
+</main>
+<div class="tooltip" id="tooltip" role="status"></div>
+
+<script>
+"use strict";
+
+// ---------- small DOM helpers (labels are data: always textContent) ----------
+const SVG_NS = "http://www.w3.org/2000/svg";
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  setProps(el, props);
+  append(el, children);
+  return el;
+}
+function s(tag, attrs, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  append(el, children);
+  return el;
+}
+function setProps(el, props) {
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "data") Object.assign(el.dataset, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "checked" || k === "disabled" || k === "value") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+}
+function append(el, children) {
+  for (const child of children.flat(Infinity)) {
+    if (child == null || child === false) continue;
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+}
+
+const numberFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+const preciseFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
+function fmt(value) {
+  if (value == null) return "–";
+  return typeof value === "number" ? numberFormat.format(value) : String(value);
+}
+function compact(value) {
+  return Math.abs(value) >= 10000
+    ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+    : numberFormat.format(value);
+}
+
+async function api(path, body, raw = false) {
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": raw ? "application/octet-stream" : "application/json" },
+    body: raw ? body : JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({ error: `The server answered ${response.status}.` }));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+  return data;
+}
+
+// ---------- state ----------
+const STRATEGIES = {
+  numerical: [["mean", "Mean"], ["median", "Median"], ["mode", "Most frequent"], ["zero", "Zero"], ["custom", "Custom value"]],
+  categorical: [["mode", "Most frequent"], ["unknown", "\"Unknown\""], ["custom", "Custom value"]],
+};
+const MISSING_MODES = [
+  ["keep", "Keep missing values"],
+  ["fill", "Fill each column"],
+  ["remove_rows", "Remove rows with gaps"],
+  ["remove_columns", "Remove columns with gaps"],
+  ["remove_empty_columns", "Remove empty columns"],
+];
+const COMPARISONS = [">", ">=", "<", "<=", "==", "!="];
+const ARITHMETIC = ["+", "-", "*", "/"];
+const AGGREGATIONS = ["sum", "mean", "count", "min", "max"];
+const FREQUENCIES = [["D", "Day"], ["M", "Month"], ["Y", "Year"]];
+
+const state = {
+  info: null, source: null, table: "", preview: null, standardize: true,
+  missing: { mode: "keep", fills: {} },
+  filters: [], computed: [],
+  aggregation: { enabled: false, group_by: "", column: "", function: "sum" },
+  analysis: { columns: [], corrA: "", corrB: "", trend: { enabled: false, date: "", column: "", frequency: "M" } },
+  paradigm: "both", result: null, busy: false, error: null,
+  lastRun: null, profile: null, scaling: null, tab: "results", stageMetric: "time",
+};
+
+const columnsOf = (kind) => (state.preview ? state.preview.columns.filter((c) => !kind || c.kind === kind).map((c) => c.name) : []);
+const computedNames = () => state.computed.map((c) => c.name.trim()).filter(Boolean);
+const allColumns = () => [...columnsOf(), ...computedNames()];
+const numericColumns = () => [...columnsOf("number"), ...computedNames()];
+const missingColumns = () => (state.preview ? state.preview.columns.filter((c) => c.missing_type) : []);
+
+// ---------- controls ----------
+function select(key, options, value, update, { none = null, label = "", className = "" } = {}) {
+  const opts = options.map((o) => (Array.isArray(o) ? o : [o, o]));
+  if (none !== null) opts.unshift(["", none]);
+  let current = value;
+  if (!opts.some(([v]) => v === current)) {
+    current = opts.length ? opts[0][0] : "";
+    update(current);
+  }
+  const el = h("select", {
+    "aria-label": label, class: className, data: { key },
+    onchange: (event) => { update(event.target.value); render(); },
+  }, opts.map(([v, text]) => h("option", { value: v }, text)));
+  el.value = current;
+  return el;
+}
+function textInput(key, value, update, { label = "", placeholder = "", inputmode = null } = {}) {
+  return h("input", {
+    type: "text", value, placeholder, "aria-label": label, inputmode, data: { key },
+    oninput: (event) => update(event.target.value),
+    onchange: () => render(),
+  });
+}
+function checkbox(key, text, checked, update) {
+  return h("label", { class: "check" },
+    h("input", { type: "checkbox", checked, data: { key }, onchange: (event) => { update(event.target.checked); render(); } }),
+    text);
+}
+function removeButton(label, onclick) {
+  return h("button", { class: "btn quiet small", type: "button", "aria-label": label, onclick }, "Remove");
+}
+function stage(number, title, hint, done, body, disabled = false) {
+  return h("section", { class: `stage${done ? " done" : ""}${disabled ? " disabled" : ""}`, "aria-disabled": disabled ? "true" : null },
+    h("span", { class: "num", "aria-hidden": "true" }, number),
+    h("h2", {}, title),
+    hint ? h("p", { class: "hint" }, hint) : null,
+    body);
+}
+
+// ---------- builder ----------
+function renderBuilder() {
+  const ready = Boolean(state.preview);
+  const formats = state.info ? state.info.formats.map((f) => f.toUpperCase()).join(", ") : "";
+  const stages = [];
+
+  stages.push(stage(1, "Source", `Pick a sample or upload a ${formats} file.`, ready, [
+    h("div", { class: "row" },
+      (state.info ? state.info.samples : []).map((name) =>
+        h("button", { class: "btn small", type: "button", data: { key: `sample-${name}` }, onclick: () => loadSample(name) }, name)),
+    ),
+    h("div", { class: "row" },
+      h("span", { class: "btn small file-btn" }, "Upload a file",
+        h("input", { type: "file", "aria-label": "Upload a dataset file", onchange: (event) => uploadFile(event.target.files[0]) }))),
+    state.source && state.source.tables
+      ? h("div", { class: "row" },
+          h("span", { class: "field-label" }, "Table"),
+          select("table", state.source.tables, state.table, (v) => {
+            if (v === state.table) return;
+            state.table = v; state.result = null; refreshPreview();
+          }, { label: "Table" }))
+      : null,
+    state.source ? h("div", { class: "loaded" }, "Loaded ", h("b", {}, state.source.name),
+      ` (${state.source.format.toUpperCase()}${state.preview ? `, ${state.preview.rows} rows` : ""})`) : null,
+  ]));
+
+  stages.push(stage(2, "Standardize", "Clean column names, parse dates, round decimals, trim and lowercase text.", ready,
+    checkbox("standardize", "Standardize the dataset", state.standardize, (v) => { state.standardize = v; refreshPreview(); }), !ready));
+
+  const gaps = missingColumns();
+  stages.push(stage(3, "Missing values",
+    gaps.length ? `${gaps.length} column${gaps.length > 1 ? "s have" : " has"} missing values.` : "No missing values found.",
+    ready, [
+      select("missing-mode", MISSING_MODES, state.missing.mode, (v) => { state.missing.mode = v; }, { label: "Missing value handling" }),
+      state.missing.mode === "fill" ? gaps.map((column) => {
+        const fill = state.missing.fills[column.name] || (state.missing.fills[column.name] = { strategy: STRATEGIES[column.missing_type][0][0], custom_value: "" });
+        return h("div", { class: "item" },
+          h("div", { class: "row" },
+            h("span", { class: "field-label" }, `${column.name} (${column.missing} missing, ${column.missing_type === "numerical" ? "number" : "text"})`),
+            select(`fill-${column.name}`, STRATEGIES[column.missing_type], fill.strategy, (v) => { fill.strategy = v; }, { label: `Fill strategy for ${column.name}` }),
+            fill.strategy === "custom" ? textInput(`fill-value-${column.name}`, fill.custom_value, (v) => { fill.custom_value = v; }, { label: `Custom value for ${column.name}`, placeholder: "Value" }) : null));
+      }) : null,
+    ], !ready || !gaps.length));
+
+  stages.push(stage(4, "Filter rows", "Rows must match every condition. Missing cells never match.", state.filters.length > 0, [
+    state.filters.map((f, i) => h("div", { class: "item" }, h("div", { class: "row" },
+      select(`filter-col-${i}`, columnsOf(), f.column, (v) => { f.column = v; }, { label: "Filter column" }),
+      select(`filter-op-${i}`, COMPARISONS, f.operator, (v) => { f.operator = v; }, { label: "Comparison", className: "narrow" }),
+      textInput(`filter-val-${i}`, f.value, (v) => { f.value = v; }, { label: "Value", placeholder: "Value" }),
+      removeButton("Remove filter", () => { state.filters.splice(i, 1); render(); })))),
+    h("button", { class: "btn small", type: "button", data: { key: "add-filter" }, onclick: () => { state.filters.push({ column: "", operator: ">", value: "" }); render(); } }, "Add filter"),
+  ], !ready));
+
+  stages.push(stage(5, "Compute columns", "Arithmetic between columns, or percentage growth from the previous row.", state.computed.length > 0, [
+    state.computed.map((c, i) => h("div", { class: "item" },
+      h("div", { class: "row" },
+        textInput(`comp-name-${i}`, c.name, (v) => { c.name = v; }, { label: "New column name", placeholder: "New column name" }),
+        select(`comp-type-${i}`, [["arithmetic", "Arithmetic"], ["growth", "Growth %"]], c.type, (v) => { c.type = v; }, { label: "Column type" }),
+        removeButton("Remove computed column", () => { state.computed.splice(i, 1); render(); })),
+      c.type === "arithmetic"
+        ? h("div", { class: "row" },
+            select(`comp-left-${i}`, numericBefore(i), c.left, (v) => { c.left = v; }, { label: "Left column" }),
+            select(`comp-op-${i}`, ARITHMETIC, c.operator, (v) => { c.operator = v; }, { label: "Operator", className: "narrow" }),
+            select(`comp-rkind-${i}`, [["column", "Column"], ["constant", "Number"]], c.rightKind, (v) => { c.rightKind = v; }, { label: "Right operand type", className: "narrow" }),
+            c.rightKind === "column"
+              ? select(`comp-right-${i}`, numericBefore(i), c.right, (v) => { c.right = v; }, { label: "Right column" })
+              : textInput(`comp-const-${i}`, c.constant, (v) => { c.constant = v; }, { label: "Number", placeholder: "Number", inputmode: "decimal" }))
+        : h("div", { class: "row" },
+            select(`comp-col-${i}`, numericBefore(i), c.column, (v) => { c.column = v; }, { label: "Growth of column" }),
+            select(`comp-order-${i}`, columnsOf(), c.order_by, (v) => { c.order_by = v; }, { label: "Order rows by", none: "Current order" }),
+            select(`comp-group-${i}`, columnsOf(), c.group_by, (v) => { c.group_by = v; }, { label: "Group by", none: "No groups" })))),
+    h("button", { class: "btn small", type: "button", data: { key: "add-computed" }, onclick: addComputed, disabled: !columnsOf("number").length }, "Add column"),
+  ], !ready));
+
+  const agg = state.aggregation;
+  stages.push(stage(6, "Aggregate", "Summarize one column per value of a key column.", agg.enabled, [
+    checkbox("agg-on", "Aggregate by a key", agg.enabled, (v) => { agg.enabled = v; }),
+    agg.enabled ? h("div", { class: "row", style: "margin-top:8px" },
+      select("agg-fn", AGGREGATIONS, agg.function, (v) => { agg.function = v; }, { label: "Function", className: "narrow" }),
+      select("agg-col", agg.function === "count" ? allColumns() : numericColumns(), agg.column, (v) => { agg.column = v; }, { label: "Column to aggregate" }),
+      h("span", { class: "hint" }, "by"),
+      select("agg-key", allColumns(), agg.group_by, (v) => { agg.group_by = v; }, { label: "Group by" })) : null,
+  ], !ready));
+
+  const an = state.analysis;
+  const numeric = numericColumns();
+  an.columns = an.columns.filter((c) => numeric.includes(c));
+  const dates = columnsOf("date");
+  stages.push(stage(7, "Analyze", "Mean, median, variance, correlation and a trend over time.", an.columns.length > 0 || an.trend.enabled, [
+    h("span", { class: "field-label" }, "Statistics for"),
+    h("div", { class: "checks" }, numeric.map((name) => checkbox(`stat-${name}`, name, an.columns.includes(name), (v) => {
+      an.columns = v ? [...an.columns, name] : an.columns.filter((c) => c !== name);
+    }))),
+    h("div", { class: "row" },
+      h("span", { class: "field-label" }, "Correlation between"),
+      select("corr-a", numeric, an.corrA, (v) => { an.corrA = v; }, { label: "First column", none: "None" }),
+      select("corr-b", numeric, an.corrB, (v) => { an.corrB = v; }, { label: "Second column", none: "None" })),
+    dates.length
+      ? [checkbox("trend-on", "Trend over time", an.trend.enabled, (v) => { an.trend.enabled = v; }),
+         an.trend.enabled ? h("div", { class: "row", style: "margin-top:8px" },
+           select("trend-col", numeric, an.trend.column, (v) => { an.trend.column = v; }, { label: "Total of" }),
+           h("span", { class: "hint" }, "per"),
+           select("trend-freq", FREQUENCIES, an.trend.frequency, (v) => { an.trend.frequency = v; }, { label: "Period", className: "narrow" }),
+           h("span", { class: "hint" }, "of"),
+           select("trend-date", dates, an.trend.date, (v) => { an.trend.date = v; }, { label: "Date column" })) : null]
+      : h("p", { class: "hint" }, "Trend needs a date column. Turn on standardization to parse dates."),
+  ], !ready));
+
+  document.getElementById("stages").replaceChildren(...stages);
+
+  const paradigmButton = (value, text, keyClass) => h("button", {
+    type: "button", "aria-pressed": String(state.paradigm === value), data: { key: `paradigm-${value}` },
+    onclick: () => { state.paradigm = value; render(); },
+  }, keyClass ? h("i", { class: `key ${keyClass}`, "aria-hidden": "true" }) : null, text);
+  document.getElementById("run-bar").replaceChildren(
+    h("div", { class: "segmented", role: "group", "aria-label": "Implementation to run" },
+      paradigmButton("both", "Both"), paradigmButton("functional", "Functional", "fn"), paradigmButton("imperative", "Imperative", "imp")),
+    h("div", { class: "run-actions" },
+      h("button", { class: "btn primary", type: "button", data: { key: "run" }, disabled: !ready || state.busy, onclick: run },
+        state.busy ? "Running…" : state.paradigm === "both" ? "Run both pipelines" : "Run pipeline"),
+      h("button", { class: "btn", type: "button", data: { key: "demo" }, disabled: !ready || !state.info?.demo_spec, onclick: applyDemo, title: "Fill the form with config/demo.json" }, "Use demo settings")),
+  );
+}
+
+function numericBefore(index) {
+  return [...columnsOf("number"), ...state.computed.slice(0, index).map((c) => c.name.trim()).filter(Boolean)];
+}
+function addComputed() {
+  state.computed.push({ name: `new_column_${state.computed.length + 1}`, type: "arithmetic", left: "", operator: "/", rightKind: "column", right: "", constant: "", column: "", order_by: "", group_by: "" });
+  render();
+}
+
+// ---------- spec <-> form ----------
+function buildSpec() {
+  const spec = { standardize: state.standardize };
+  const mode = state.missing.mode;
+  if (mode === "fill") {
+    const fills = {};
+    for (const column of missingColumns()) {
+      const fill = state.missing.fills[column.name];
+      const entry = { strategy: fill.strategy };
+      if (fill.strategy === "custom") {
+        if (String(fill.custom_value).trim() === "") throw new Error(`Enter a custom fill value for "${column.name}".`);
+        if (column.missing_type === "numerical") {
+          const number = Number(fill.custom_value);
+          if (!Number.isFinite(number)) throw new Error(`The fill value for "${column.name}" must be a number.`);
+          entry.custom_value = number;
+        } else entry.custom_value = fill.custom_value;
+      }
+      fills[column.name] = entry;
+    }
+    if (Object.keys(fills).length) spec.missing = fills;
+  } else if (mode !== "keep") spec.missing = mode;
+
+  if (state.filters.length) {
+    spec.filters = state.filters.map((f) => {
+      if (String(f.value).trim() === "") throw new Error(`Enter a value for the filter on "${f.column}".`);
+      return { column: f.column, operator: f.operator, value: f.value.trim() };
+    });
+  }
+  if (state.computed.length) {
+    const seen = new Set(columnsOf());
+    spec.computed_columns = state.computed.map((c) => {
+      const name = c.name.trim();
+      if (!name) throw new Error("Every computed column needs a name.");
+      if (seen.has(name)) throw new Error(`A column named "${name}" already exists. Choose another name.`);
+      seen.add(name);
+      if (c.type === "growth") return { type: "growth", name, column: c.column, order_by: c.order_by || null, group_by: c.group_by || null };
+      let right = c.right;
+      if (c.rightKind === "constant") {
+        right = Number(c.constant);
+        if (String(c.constant).trim() === "" || !Number.isFinite(right)) throw new Error(`The number in "${name}" is not valid.`);
+      }
+      return { type: "arithmetic", name, left: c.left, operator: c.operator, right };
+    });
+  }
+  if (state.aggregation.enabled) {
+    const { group_by, column } = state.aggregation;
+    if (group_by === column) throw new Error("Aggregate a different column from the one you group by.");
+    spec.aggregation = { group_by, column, function: state.aggregation.function };
+  }
+  const an = state.analysis;
+  const analysis = {};
+  if (an.columns.length) analysis.columns = [...an.columns];
+  if (an.corrA || an.corrB) {
+    if (!an.corrA || !an.corrB) throw new Error("Choose two columns for the correlation, or set both to None.");
+    analysis.correlation = [an.corrA, an.corrB];
+  }
+  if (an.trend.enabled && columnsOf("date").length) {
+    analysis.trend = { date: an.trend.date, column: an.trend.column, frequency: an.trend.frequency };
+  }
+  if (Object.keys(analysis).length) spec.analysis = analysis;
+  return spec;
+}
+
+async function applyDemo() {
+  const spec = state.info.demo_spec;
+  const restandardize = (spec.standardize ?? true) !== state.standardize;
+  state.standardize = spec.standardize ?? true;
+  if (typeof spec.missing === "string") state.missing = { mode: spec.missing, fills: {} };
+  else if (spec.missing) state.missing = { mode: "fill", fills: Object.fromEntries(Object.entries(spec.missing).map(([k, v]) => [k, { strategy: v.strategy, custom_value: v.custom_value ?? "" }])) };
+  else state.missing = { mode: "keep", fills: {} };
+  state.filters = (spec.filters || []).map((f) => ({ column: f.column, operator: f.operator, value: String(f.value) }));
+  state.computed = (spec.computed_columns || []).map((c) => ({
+    name: c.name, type: c.type, left: c.left || "", operator: c.operator || "/",
+    rightKind: typeof c.right === "number" ? "constant" : "column",
+    right: typeof c.right === "string" ? c.right : "", constant: typeof c.right === "number" ? String(c.right) : "",
+    column: c.column || "", order_by: c.order_by || "", group_by: c.group_by || "",
+  }));
+  state.aggregation = spec.aggregation ? { enabled: true, ...spec.aggregation } : { enabled: false, group_by: "", column: "", function: "sum" };
+  const an = spec.analysis || {};
+  state.analysis = {
+    columns: [...(an.columns || [])],
+    corrA: an.correlation ? an.correlation[0] : "", corrB: an.correlation ? an.correlation[1] : "",
+    trend: an.trend ? { enabled: true, frequency: "M", ...an.trend } : { enabled: false, date: "", column: "", frequency: "M" },
+  };
+  if (restandardize) await refreshPreview();
+  else render();
+}
+
+// ---------- actions ----------
+async function withBusy(task) {
+  state.busy = true; state.error = null; render();
+  try { await task(); }
+  catch (error) { state.error = error.message; }
+  finally { state.busy = false; render(); }
+}
+function loadSample(name) {
+  return withBusy(async () => openSource(await api("/api/sample", { name })));
+}
+function uploadFile(file) {
+  if (!file) return;
+  if (state.info && file.size > state.info.max_upload_bytes) { state.error = "The file is larger than 50 MB."; render(); return; }
+  return withBusy(async () => openSource(await api(`/api/upload?name=${encodeURIComponent(file.name)}`, file, true)));
+}
+async function openSource(source) {
+  state.source = source; state.table = source.tables ? source.tables[0] : ""; state.result = null; state.preview = null;
+  await loadPreview();
+}
+async function loadPreview() {
+  state.preview = null;
+  state.preview = await api("/api/preview", {
+    dataset_id: state.source.dataset_id, table: state.table || null, standardize: state.standardize,
+    paradigm: state.paradigm === "both" ? "functional" : state.paradigm,
+  });
+}
+function refreshPreview() {
+  if (!state.source) return render();
+  return withBusy(loadPreview);
+}
+function run() {
+  let spec;
+  try { spec = buildSpec(); }
+  catch (error) { state.error = error.message; render(); return; }
+  const request = { dataset_id: state.source.dataset_id, table: state.table || null, spec };
+  return withBusy(async () => {
+    state.result = await api("/api/run", { ...request, paradigm: state.paradigm });
+    state.lastRun = request; state.scaling = null;
+    // Measuring stages costs about six runs; start it only when that is quick.
+    const runSeconds = state.result.runs.reduce((total, r) => total + r.elapsed_ms, 0) / 1000;
+    state.profile = runSeconds < 1 ? { loading: true } : { ready: true, estimate: Math.max(2, Math.round(runSeconds * 7)) };
+  }).then(() => { if (state.lastRun === request && state.profile && state.profile.loading) loadProfile(request); });
+}
+function startProfile() {
+  if (!state.lastRun) return;
+  state.profile = { loading: true }; renderResults();
+  loadProfile(state.lastRun);
+}
+function profileButton() {
+  return h("button", { class: "btn small", type: "button", data: { key: "profile" }, onclick: startProfile },
+    `Measure memory and stages (about ${state.profile.estimate} s)`);
+}
+// Measurements run after the results are shown, so Run stays fast.
+async function loadProfile(request) {
+  let outcome;
+  try { outcome = await api("/api/profile", request); }
+  catch (error) { outcome = { error: error.message }; }
+  if (state.lastRun === request) { state.profile = outcome; renderResults(); }
+}
+async function loadScaling() {
+  const request = state.lastRun;
+  if (!request) return;
+  state.scaling = { loading: true }; renderResults();
+  let outcome;
+  try { outcome = await api("/api/scaling", request); }
+  catch (error) { outcome = { error: error.message }; }
+  if (state.lastRun === request) { state.scaling = outcome; renderResults(); }
+}
+
+// ---------- charts ----------
+const tooltip = document.getElementById("tooltip");
+function showTip(event, label, value) {
+  tooltip.replaceChildren(
+    h("div", { class: "t-value" }, h("i", { class: "key", "aria-hidden": "true" }), value),
+    h("div", { class: "t-label" }, label));
+  tooltip.style.display = "block";
+  const rect = event.target.getBoundingClientRect();
+  const x = event.clientX ?? rect.left + rect.width / 2;
+  const y = event.clientY ?? rect.top;
+  const width = tooltip.offsetWidth;
+  tooltip.style.left = `${Math.min(window.innerWidth - width - 8, Math.max(8, x + 14))}px`;
+  tooltip.style.top = `${Math.max(8, y - tooltip.offsetHeight - 10)}px`;
+}
+function hideTip() { tooltip.style.display = "none"; }
+// One readout for every series at an x position: values lead, names follow.
+function showTipRows(x, y, title, rows) {
+  tooltip.replaceChildren(
+    ...rows.map((row) => h("div", { class: "t-value" }, h("i", { class: `key ${row.cls}`, "aria-hidden": "true" }), row.value, h("span", { class: "t-name" }, row.name))),
+    h("div", { class: "t-label" }, title));
+  tooltip.style.display = "block";
+  tooltip.style.left = `${Math.min(window.innerWidth - tooltip.offsetWidth - 8, Math.max(8, x + 14))}px`;
+  tooltip.style.top = `${Math.max(8, y - tooltip.offsetHeight - 10)}px`;
+}
+
+function niceTicks(lo, hi, count = 5) {
+  if (lo === hi) { hi = lo + 1; }
+  const raw = (hi - lo) / count;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((m) => m >= raw);
+  const start = Math.floor(lo / step) * step;
+  const ticks = [];
+  for (let v = start; v <= hi + step * 0.5; v += step) ticks.push(Math.round(v / step) * step);
+  if (ticks[ticks.length - 1] < hi) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+}
+
+const observers = [];
+function responsive(draw) {
+  const box = h("div", { class: "chart" });
+  const observer = new ResizeObserver(() => { if (box.clientWidth > 0) draw(box, box.clientWidth); });
+  observer.observe(box);
+  observers.push(observer);
+  return box;
+}
+
+function yAxis(svg, ticks, y, left, right, format = compact) {
+  for (const t of ticks) {
+    svg.append(s("line", { class: t === 0 ? "baseline" : "gridline", x1: left, x2: right, y1: y(t), y2: y(t) }));
+    svg.append(s("text", { class: "tick", x: left - 8, y: y(t), "text-anchor": "end", "dominant-baseline": "middle" }, format(t)));
+  }
+}
+
+// Two or more series against the same x positions (one y-axis, one unit).
+function multiLineChart(xs, series, format, valueName) {
+  return responsive((box, width) => {
+    const height = 240, m = { t: 16, r: 72, b: 34, l: 64 };
+    const top = Math.max(...series.flatMap((ser) => ser.values));
+    // Round ticks in the unit the labels use (KB or MB for memory), not in raw bytes.
+    const unit = format === fmtBytes ? (top >= 1024 ** 2 ? 1024 ** 2 : 1024) : 1;
+    const ticks = niceTicks(0, top / unit).map((t) => t * unit);
+    const hi = ticks[ticks.length - 1];
+    const y = (v) => m.t + (hi - v) / hi * (height - m.t - m.b);
+    const span = width - m.l - m.r;
+    const x = (i) => m.l + (xs.length === 1 ? span / 2 : span * i / (xs.length - 1));
+    const svg = s("svg", { width, height, role: "img", tabindex: 0, "aria-label": `${valueName} for ${xs.length} sizes. Use the arrow keys to read each size, or the table below.` });
+    yAxis(svg, ticks, y, m.l, width - m.r, format);
+    const crosshair = s("line", { class: "crosshair", y1: m.t, y2: height - m.b, visibility: "hidden" });
+    svg.append(crosshair);
+    const dots = series.map((ser) => {
+      const points = ser.values.map((v, i) => [x(i), y(v)]);
+      svg.append(s("path", { d: points.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(""), fill: "none", stroke: `var(--${ser.cls})`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      return points.map(([px, py]) => {
+        const dot = s("circle", { cx: px, cy: py, r: 4, fill: `var(--${ser.cls})`, stroke: "var(--surface)", "stroke-width": 2 });
+        svg.append(dot);
+        return dot;
+      });
+    });
+    // End labels only when they do not collide; the legend and tooltip carry identity.
+    const ends = series.map((ser) => y(ser.values[ser.values.length - 1]));
+    if (ends.every((e, i) => ends.every((o, j) => i === j || Math.abs(e - o) >= 14))) {
+      series.forEach((ser, i) => svg.append(s("text", { class: "value-label", x: x(xs.length - 1) + 8, y: ends[i], "dominant-baseline": "middle" }, format(ser.values[ser.values.length - 1]))));
+    }
+    let active = -1;
+    const last = xs.length - 1;
+    const focusAt = (i, event) => {
+      active = Math.max(0, Math.min(last, i));
+      crosshair.setAttribute("x1", x(active)); crosshair.setAttribute("x2", x(active)); crosshair.setAttribute("visibility", "visible");
+      dots.forEach((row) => row.forEach((dot, k) => dot.setAttribute("r", k === active ? 6 : 4)));
+      const rect = svg.getBoundingClientRect();
+      showTipRows(rect.left + x(active), rect.top + y(Math.max(...series.map((ser) => ser.values[active]))), `${fmt(xs[active])} rows`,
+        series.map((ser) => ({ cls: ser.cls, name: ser.name, value: format(ser.values[active]) })));
+      if (event) event.preventDefault();
+    };
+    const clear = () => { crosshair.setAttribute("visibility", "hidden"); dots.forEach((row) => row.forEach((d) => d.setAttribute("r", 4))); hideTip(); active = -1; };
+    svg.append(s("rect", {
+      x: m.l - 12, y: m.t, width: span + 24, height: height - m.t - m.b, fill: "transparent",
+      onpointermove: (event) => {
+        const px = event.clientX - svg.getBoundingClientRect().left;
+        let nearest = 0;
+        xs.forEach((_, i) => { if (Math.abs(x(i) - px) < Math.abs(x(nearest) - px)) nearest = i; });
+        focusAt(nearest);
+      },
+      onpointerleave: clear,
+    }));
+    svg.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") focusAt(active + 1, event);
+      else if (event.key === "ArrowLeft") focusAt(active < 0 ? last : active - 1, event);
+    });
+    svg.addEventListener("focus", () => focusAt(active < 0 ? 0 : active));
+    svg.addEventListener("blur", clear);
+    xLabels(svg, xs.map((v) => fmt(v)), x, height - m.b, span, 48);
+    box.replaceChildren(svg);
+  });
+}
+function xLabels(svg, labels, x, top, width, spacing = 78) {
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(width / spacing))));
+  labels.forEach((label, i) => {
+    if (i % every !== 0 && i !== labels.length - 1) return;
+    if (i !== labels.length - 1 && labels.length - 1 - i < every && i % every === 0 && i !== 0) return;
+    svg.append(s("text", { class: "tick", x: x(i), y: top + 18, "text-anchor": "middle" }, String(label)));
+  });
+}
+
+function barChart(labels, values, valueName) {
+  return responsive((box, width) => {
+    const height = 260, m = { t: 22, r: 12, b: 34, l: 52 };
+    const finite = values.map((v) => (v == null ? 0 : v));
+    const ticks = niceTicks(Math.min(0, ...finite), Math.max(0, ...finite));
+    const lo = ticks[0], hi = ticks[ticks.length - 1];
+    const y = (v) => m.t + (hi - v) / (hi - lo) * (height - m.t - m.b);
+    const band = (width - m.l - m.r) / labels.length;
+    const x = (i) => m.l + band * (i + 0.5);
+    const barWidth = Math.min(24, band * 0.6);
+    const svg = s("svg", { width, height, role: "img", "aria-label": `${valueName} for ${labels.length} groups. Use Show table for exact values.` });
+    yAxis(svg, ticks, y, m.l, width - m.r);
+    const labelAll = labels.length <= 8;
+    const maxIndex = finite.indexOf(Math.max(...finite));
+    labels.forEach((label, i) => {
+      const value = values[i];
+      const group = s("g", {});
+      const hit = s("rect", {
+        class: "hit", x: x(i) - band / 2, y: m.t, width: band, height: height - m.t - m.b, tabindex: 0,
+        "aria-label": `${label}: ${fmt(value)}`,
+        onpointermove: (event) => showTip(event, String(label), fmt(value)),
+        onpointerleave: hideTip, onfocus: (event) => showTip(event, String(label), fmt(value)), onblur: hideTip,
+      });
+      group.append(hit);
+      if (value != null && value !== 0) {
+        const y0 = y(0), y1 = y(value), left = x(i) - barWidth / 2, r = Math.min(4, barWidth / 2, Math.abs(y0 - y1));
+        const d = value > 0
+          ? `M${left},${y0}V${y1 + r}Q${left},${y1} ${left + r},${y1}H${left + barWidth - r}Q${left + barWidth},${y1} ${left + barWidth},${y1 + r}V${y0}Z`
+          : `M${left},${y0}V${y1 - r}Q${left},${y1} ${left + r},${y1}H${left + barWidth - r}Q${left + barWidth},${y1} ${left + barWidth},${y1 - r}V${y0}Z`;
+        group.append(s("path", { class: "mark", d }));
+      } else group.append(s("path", { class: "mark", d: "" }));
+      if (value != null && (labelAll || i === maxIndex)) {
+        group.append(s("text", { class: "value-label", x: x(i), y: value >= 0 ? y(value) - 7 : y(value) + 15, "text-anchor": "middle" }, compact(value)));
+      }
+      svg.append(group);
+    });
+    xLabels(svg, labels, x, height - m.b, width - m.l - m.r);
+    box.replaceChildren(svg);
+  });
+}
+
+function lineChart(labels, values, valueName) {
+  return responsive((box, width) => {
+    const height = 260, m = { t: 22, r: 64, b: 34, l: 52 };
+    const finite = values.map((v) => (v == null ? 0 : v));
+    const ticks = niceTicks(Math.min(0, ...finite), Math.max(...finite));
+    const lo = ticks[0], hi = ticks[ticks.length - 1];
+    const y = (v) => m.t + (hi - v) / (hi - lo) * (height - m.t - m.b);
+    const span = width - m.l - m.r;
+    const x = (i) => m.l + (labels.length === 1 ? span / 2 : span * i / (labels.length - 1));
+    const svg = s("svg", {
+      width, height, role: "img", tabindex: 0,
+      "aria-label": `${valueName} over ${labels.length} periods. Use the arrow keys to read each point, or Show table.`,
+    });
+    yAxis(svg, ticks, y, m.l, width - m.r);
+    const points = values.map((v, i) => [x(i), y(v ?? 0)]);
+    svg.append(s("path", { d: points.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(""), fill: "none", stroke: "var(--data)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const crosshair = s("line", { class: "crosshair", y1: m.t, y2: height - m.b, visibility: "hidden" });
+    svg.append(crosshair);
+    const dots = points.map(([px, py]) => s("circle", { cx: px, cy: py, r: 4, fill: "var(--data)", stroke: "var(--surface)", "stroke-width": 2 }));
+    dots.forEach((dot) => svg.append(dot));
+    const last = points.length - 1;
+    svg.append(s("text", { class: "value-label", x: points[last][0] + 8, y: points[last][1], "dominant-baseline": "middle" }, compact(values[last] ?? 0)));
+    let active = -1;
+    const focusPoint = (i, event) => {
+      active = Math.max(0, Math.min(last, i));
+      crosshair.setAttribute("x1", points[active][0]); crosshair.setAttribute("x2", points[active][0]);
+      crosshair.setAttribute("visibility", "visible");
+      dots.forEach((dot, k) => dot.setAttribute("r", k === active ? 6 : 4));
+      const rect = svg.getBoundingClientRect();
+      showTip({ clientX: rect.left + points[active][0], clientY: rect.top + points[active][1], target: svg }, String(labels[active]), fmt(values[active]));
+      if (event) event.preventDefault();
+    };
+    const clear = () => { crosshair.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("r", 4)); hideTip(); active = -1; };
+    svg.append(s("rect", {
+      x: m.l - 10, y: m.t, width: span + 20, height: height - m.t - m.b, fill: "transparent",
+      onpointermove: (event) => {
+        const rect = svg.getBoundingClientRect();
+        const px = event.clientX - rect.left;
+        let nearest = 0;
+        points.forEach((p, i) => { if (Math.abs(p[0] - px) < Math.abs(points[nearest][0] - px)) nearest = i; });
+        focusPoint(nearest);
+      },
+      onpointerleave: clear,
+    }));
+    svg.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") focusPoint(active + 1, event);
+      else if (event.key === "ArrowLeft") focusPoint(active < 0 ? last : active - 1, event);
+    });
+    svg.addEventListener("focus", () => focusPoint(active < 0 ? 0 : active));
+    svg.addEventListener("blur", clear);
+    xLabels(svg, labels, x, height - m.b, span);
+    box.replaceChildren(svg);
+  });
+}
+
+// ---------- tables and downloads ----------
+function dataTable(payload, limit = Infinity) {
+  const rows = payload.rows.slice(0, limit);
+  const numeric = payload.columns.map((_, c) => rows.some((r) => typeof r[c] === "number"));
+  return h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, payload.columns.map((name, c) => h("th", { class: numeric[c] ? "num" : null, scope: "col" }, name)))),
+    h("tbody", {}, rows.map((row) => h("tr", {}, row.map((cell, c) =>
+      h("td", { class: cell == null ? "null" : numeric[c] ? "num" : null }, cell == null ? "missing" : typeof cell === "number" ? preciseFormat.format(cell) : String(cell))))))));
+}
+function chartWithTable(chart, payload) {
+  const holder = h("div", {}, chart);
+  let showingTable = false;
+  const toggle = h("button", { class: "btn small", type: "button", "aria-pressed": "false", onclick: () => {
+    showingTable = !showingTable;
+    holder.replaceChildren(showingTable ? dataTable(payload) : chart);
+    toggle.textContent = showingTable ? "Show chart" : "Show table";
+    toggle.setAttribute("aria-pressed", String(showingTable));
+  } }, "Show table");
+  return { holder, toggle };
+}
+function download(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = h("a", { href: url, download: filename });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function toCsv(payload) {
+  const cell = (v) => {
+    if (v == null) return "";
+    const text = String(v);
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return [payload.columns, ...payload.rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+// ---------- results ----------
+const check = () => s("svg", { width: 20, height: 20, viewBox: "0 0 20 20", "aria-hidden": "true" },
+  s("circle", { cx: 10, cy: 10, r: 9, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }),
+  s("path", { d: "M6 10.3l2.6 2.6L14 7.6", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+const cross = () => s("svg", { width: 20, height: 20, viewBox: "0 0 20 20", "aria-hidden": "true" },
+  s("circle", { cx: 10, cy: 10, r: 9, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }),
+  s("path", { d: "M7 7l6 6M13 7l-6 6", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
+const info = () => s("svg", { width: 20, height: 20, viewBox: "0 0 20 20", "aria-hidden": "true" },
+  s("circle", { cx: 10, cy: 10, r: 9, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }),
+  s("path", { d: "M10 9v5M10 6.2v.1", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
+
+// ---------- paradigm comparison helpers ----------
+const PARADIGMS = [["functional", "fn", "Functional"], ["imperative", "imp", "Imperative"]];
+function fmtMs(seconds) {
+  const ms = seconds * 1000;
+  if (ms === 0) return "0 ms";
+  if (ms < 1) return `${ms.toFixed(2)} ms`;
+  if (ms < 100) return `${ms.toFixed(1)} ms`;
+  if (ms < 10000) return `${numberFormat.format(Math.round(ms))} ms`;
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+function fmtBytes(bytes) {
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}
+function ratioNode(functional, imperative, noun) {
+  if (!(functional > 0) || !(imperative > 0)) return "";
+  const ratio = imperative / functional;
+  const times = (r) => (r >= 10 ? `${Math.round(r)}×` : `${r.toFixed(1)}×`);
+  if (ratio >= 1.1) return [h("b", {}, `Imperative ${times(ratio)}`), ` ${noun}`];
+  if (ratio <= 1 / 1.1) return [h("b", {}, `Functional ${times(1 / ratio)}`), ` ${noun}`];
+  return "About the same";
+}
+function lanes(values, format, unit) {
+  const known = Object.values(values).filter((v) => v != null);
+  const top = Math.max(...known, 0) || 1;
+  return h("div", { class: "lanes" }, PARADIGMS.map(([name, cls, label]) => {
+    const value = values[name];
+    return h("div", { class: `lane ${cls}${value == null ? " skipped" : ""}` },
+      h("span", { class: "name" }, h("i", { class: `key ${cls}`, "aria-hidden": "true" }), label),
+      h("div", { class: "track", role: "img", "aria-label": value == null ? `${label} not run` : `${label}: ${format(value)} ${unit}` },
+        value == null ? null : h("div", { class: "bar", style: `width:${Math.max(1, value / top * 100)}%` })),
+      h("span", { class: "ms" }, value == null ? "not run" : format(value)));
+  }));
+}
+function legend() {
+  return h("div", { class: "legend", "aria-hidden": "true" }, PARADIGMS.map(([, cls, label]) => h("span", {}, h("i", { class: `key ${cls}` }), label)));
+}
+function stageBars(rows, format, noun) {
+  return h("div", { class: "stage-rows" }, rows.map((row) => {
+    const top = Math.max(row.fn, row.imp) || 1;
+    const bar = (cls, label, value) => h("div", { class: `sbar ${cls}` },
+      h("div", { class: "strack", "aria-hidden": "true" }, h("div", { class: "sfill", style: `width:${Math.max(1, value / top * 100)}%` })),
+      h("span", {}, h("span", { class: "sr-only" }, `${label}: `), format(value)));
+    return h("div", { class: "stage-row" },
+      h("div", { class: "stage-name" }, row.label, row.note ? h("span", { class: "stage-share" }, row.note) : null),
+      h("div", { class: "sbars" }, bar("fn", "Functional", row.fn), bar("imp", "Imperative", row.imp)),
+      h("div", { class: "ratio" }, ratioNode(row.fn, row.imp, noun)));
+  }));
+}
+function stageRows(fnStages, impStages, key) {
+  const imperative = Object.fromEntries(impStages.map((st) => [st.stage, st]));
+  return fnStages.map((st) => ({ stage: st.stage, label: st.label, fn: st[key], imp: imperative[st.stage] ? imperative[st.stage][key] : 0 }));
+}
+function toggle(key, options, value, onchange) {
+  return h("div", { class: "toggle", role: "group", "aria-label": "Measure" }, options.map(([v, text]) => h("button", {
+    type: "button", "aria-pressed": String(value === v), data: { key: `${key}-${v}` }, onclick: () => onchange(v),
+  }, text)));
+}
+
+function renderRace(result) {
+  const time = Object.fromEntries(result.runs.map((r) => [r.paradigm, r.elapsed_ms / 1000]));
+  const profile = state.profile;
+  let memory;
+  if (profile && profile.ready) memory = profileButton();
+  else if (!profile || profile.loading) memory = h("p", { class: "pending" }, "Measuring memory and stage times…");
+  else if (profile.error) memory = h("p", { class: "pending" }, `Could not measure memory: ${profile.error}`);
+  else {
+    const peaks = Object.fromEntries(PARADIGMS.map(([name]) => [name, profile.paradigms[name].peak_bytes]));
+    memory = [
+      h("div", { class: "metric-title" }, "Peak extra memory during a run. ", ratioNode(peaks.functional, peaks.imperative, "more memory")),
+      lanes(peaks, fmtBytes, "at peak"),
+    ];
+  }
+  let verdict;
+  if (!result.compared) {
+    verdict = h("div", { class: "verdict none" }, info(), h("div", {}, h("strong", {}, "Not compared"),
+      h("span", {}, "Choose Both to run each implementation and check that they agree.")));
+  } else if (!result.differences.length) {
+    verdict = h("div", { class: "verdict ok" }, check(), h("div", {}, h("strong", {}, "Same results"),
+      h("span", {}, "Processed data, aggregation, trend, statistics and quality report all match.")));
+  } else {
+    verdict = h("div", { class: "verdict bad" }, cross(), h("div", {}, h("strong", {}, "Results differ"),
+      h("ul", {}, result.differences.map((d) => h("li", {}, d)))));
+  }
+  return h("div", { class: "panel" },
+    h("h2", {}, "Implementations"),
+    h("p", { class: "sub" }, "Measured on the same loaded data, excluding file reading. One run each, so times vary; Compare paradigms has repeated measurements."),
+    h("div", { class: "race" },
+      h("div", {},
+        h("div", { class: "metric" },
+          h("div", { class: "metric-title" }, "Time for the whole run. ", time.functional != null && time.imperative != null ? ratioNode(time.functional, time.imperative, "slower") : null),
+          lanes(time, fmtMs, "")),
+        h("div", { class: "metric" }, memory)),
+      verdict));
+}
+
+function tabs() {
+  const tab = (id, text) => h("button", {
+    role: "tab", type: "button", id: `tab-${id}`, "aria-selected": String(state.tab === id), "aria-controls": "tab-panel",
+    onclick: () => { state.tab = id; renderResults(); document.getElementById(`tab-${id}`).focus(); },
+  }, text);
+  return h("div", { class: "tabs", role: "tablist", "aria-label": "Result views" }, tab("results", "Results"), tab("compare", "Compare paradigms"));
+}
+
+function bigO(text) {
+  const match = /^O\([^)]*\)/.exec(text || "");
+  return match ? match[0] : text;
+}
+function growthCell(exponent) {
+  if (exponent == null) return h("td", {}, "–", h("span", { class: "growth-word" }, "needs three sizes"));
+  const raw = `Fitted exponent ${exponent.toFixed(2).replace("-", "−")}`;
+  // Below ~0.15 (including negative fits) the change is within timing noise.
+  if (exponent < 0.15) return h("td", { title: raw }, "flat", h("span", { class: "growth-word" }, "no measurable growth at these sizes"));
+  const word = exponent < 0.3 ? "nearly flat: fixed overhead dominates"
+    : exponent < 0.8 ? "rising; overhead still visible"
+    : exponent < 1.25 ? "about linear"
+    : exponent < 1.7 ? "faster than linear" : "about quadratic or worse";
+  return h("td", { title: raw }, "n", h("sup", {}, exponent.toFixed(2)), h("span", { class: "growth-word" }, word));
+}
+
+function renderCompare() {
+  const profile = state.profile;
+  if (profile && profile.ready) {
+    return [h("div", { class: "panel" }, h("h2", {}, "Stage by stage"),
+      h("p", { class: "sub" }, "This dataset takes a while to run, so the detailed measurement waits for you. It runs each stage of both implementations several times, then once more to trace memory."),
+      profileButton())];
+  }
+  if (!profile || profile.loading) {
+    return [h("div", { class: "panel" }, h("h2", {}, "Stage by stage"), h("p", { class: "pending" }, "Measuring each stage of both implementations…"))];
+  }
+  if (profile.error) {
+    return [h("div", { class: "alert", role: "alert" }, cross(), h("p", {}, h("b", {}, "Could not measure the stages. "), profile.error))];
+  }
+  return [renderStages(profile), renderComplexity(profile), renderScaling()];
+}
+
+function renderStages(profile) {
+  const fn = profile.paradigms.functional, imp = profile.paradigms.imperative;
+  const isTime = state.stageMetric === "time";
+  const rows = stageRows(fn.stages, imp.stages, isTime ? "seconds" : "peak_bytes");
+  const std = rows.find((row) => row.stage === "standardize");
+  if (isTime && std) {
+    const share = (part, total) => `${Math.round(part / total * 100)}%`;
+    std.note = `${share(std.fn, fn.total_seconds)} and ${share(std.imp, imp.total_seconds)} of each run`;
+  }
+  return h("div", { class: "panel" },
+    h("h2", {}, "Stage by stage"),
+    h("p", { class: "sub" }, isTime
+      ? `Fastest of ${fn.repeats} functional and ${imp.repeats} imperative runs on the loaded data. Bars compare the two implementations within each stage; read the numbers to compare stages.`
+      : "Extra memory each stage allocated at its peak, beyond its input, measured with Python's tracemalloc in a separate run."),
+    h("div", { class: "toolbar" }, legend(),
+      toggle("stage-metric", [["time", "Time"], ["memory", "Memory"]], state.stageMetric, (v) => { state.stageMetric = v; renderResults(); })),
+    stageBars(rows, isTime ? fmtMs : fmtBytes, isTime ? "slower" : "more memory"),
+    isTime ? h("div", { class: "sub", style: "margin:14px 0 0" },
+      std ? h("p", { style: "margin:0 0 6px" }, "Standardize dominates both runs; most of it is date parsing, which is shared code that both implementations call, so it says little about the paradigms.") : null,
+      profile.symbols.n < 2000 ? h("p", { style: "margin:0" }, `With only ${fmt(profile.symbols.n)} rows, each pandas call's fixed overhead decides these times, so the vectorized functional stages can lose to plain Python loops. Measure scaling below to see the imperative loops grow with the rows while the vectorized stages stay nearly flat.`) : null) : null);
+}
+
+function renderComplexity(profile) {
+  const sym = profile.symbols;
+  const names = [["n", "rows"], ["m", "columns"], ["k", "filter conditions"], ["f", "filled columns"], ["c", "computed columns"], ["g", "groups"], ["s", "statistics columns"], ["p", "trend periods"]];
+  const badge = (text) => h("span", { class: "badge" }, info(), text);
+  const cell = (entry) => entry ? h("td", {},
+    h("p", { class: "technique" }, entry.technique),
+    h("div", { class: "cost" }, h("span", {}, "Time"), h("code", {}, entry.time), h("span", {}, "Extra space"), h("code", {}, entry.space))) : h("td", {}, "–");
+  const stages = profile.paradigms.functional.stages;
+  return h("div", { class: "panel" },
+    h("h2", {}, "Big-O complexity"),
+    h("p", { class: "sub" }, "Worst-case cost of each stage, read from each implementation's code. Big-O hides constant factors: the same O(n) can be a compiled pandas loop or an interpreted Python loop, and that is the difference the measured times show."),
+    h("p", { class: "symbols" }, "For this run: ", names.map(([k, label], i) => [i ? ", " : "", h("code", {}, `${k} = ${fmt(sym[k])}`), ` ${label}`]), "."),
+    h("div", { class: "table-wrap", style: "max-height:none" }, h("table", { class: "cx" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Stage"), h("th", { scope: "col" }, "Functional"), h("th", { scope: "col" }, "Imperative"))),
+      h("tbody", {}, stages.map((st) => {
+        const fnEntry = profile.complexity.functional[st.stage], impEntry = profile.complexity.imperative[st.stage];
+        const timeDiffers = fnEntry && impEntry && bigO(fnEntry.time) !== bigO(impEntry.time);
+        const spaceDiffers = fnEntry && impEntry && bigO(fnEntry.space) !== bigO(impEntry.space);
+        const note = profile.shared_notes[st.stage];
+        return h("tr", {},
+          h("th", { scope: "row" }, st.label,
+            timeDiffers ? h("div", {}, badge("Different time")) : null,
+            spaceDiffers ? h("div", {}, badge("Different space")) : null,
+            note ? h("div", { class: "shared" }, note) : null),
+          cell(fnEntry), cell(impEntry));
+      })))));
+}
+
+function renderScaling() {
+  const scaling = state.scaling;
+  const intro = [h("h2", {}, "Scaling"),
+    h("p", { class: "sub" }, "Runs both pipelines on 2×, 4×, 8×… copies of your dataset: the same values, gaps, groups and periods, only more rows. Then it fits how time and memory grow. Takes up to about 15 seconds.")];
+  const button = (text, disabled = false) => h("button", { class: "btn", type: "button", data: { key: "scaling" }, disabled, onclick: loadScaling }, text);
+  if (!scaling) return h("div", { class: "panel" }, intro, button("Measure scaling"));
+  if (scaling.loading) return h("div", { class: "panel" }, intro, button("Measuring…", true));
+  if (scaling.error) return h("div", { class: "panel" }, intro, h("div", { class: "alert", role: "alert", style: "margin-bottom:12px" }, cross(), h("p", {}, scaling.error)), button("Try again"));
+
+  const xs = scaling.points.map((point) => point.rows);
+  const seriesOf = (pick) => PARADIGMS.map(([name, cls, label]) => ({ name: label, cls, values: scaling.points.map((point) => pick(point.paradigms[name])) }));
+  const chartBlock = (title, series, format) => {
+    const payload = { columns: ["rows", ...series.map((ser) => ser.name)], rows: xs.map((x, i) => [x, ...series.map((ser) => format(ser.values[i]))]) };
+    const { holder, toggle: tableToggle } = chartWithTable(multiLineChart(xs, series, format, title), payload);
+    return h("div", {}, h("div", { class: "panel-head" }, h("h3", { style: "margin:0;font-size:15px" }, title), tableToggle), holder);
+  };
+  const growth = scaling.growth;
+  const growthRow = (label, pick) => h("tr", {}, h("th", { scope: "row" }, label), ...PARADIGMS.map(([name]) => growthCell(pick(growth[name]))));
+  const last = scaling.points[scaling.points.length - 1];
+  return h("div", { class: "panel" }, intro,
+    h("div", { class: "toolbar" }, legend(), button("Measure again")),
+    h("div", { class: "charts" },
+      chartBlock("Time for the whole run", seriesOf((p) => p.seconds), fmtMs),
+      chartBlock("Peak extra memory", seriesOf((p) => p.peak_bytes), fmtBytes)),
+    h("h3", { style: "margin:22px 0 4px;font-size:15px" }, "Measured growth"),
+    h("p", { class: "sub" }, "How cost grows with rows, as n to a power fitted on a log–log scale: 1 means doubling the rows doubles the cost. This is a measurement, not Big-O; at these sizes fixed overheads flatten small stages, and n and n log n look alike."),
+    h("div", { class: "table-wrap", style: "max-height:none" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "What grows"), ...PARADIGMS.map(([, , label]) => h("th", { scope: "col" }, label)))),
+      h("tbody", {},
+        growthRow("Whole run, time", (g) => g.time),
+        growthRow("Whole run, peak memory", (g) => g.memory),
+        scaling.stages.map((stage) => growthRow(`${scaling.labels[stage]}, time`, (g) => g.stages[stage]))))),
+    h("h3", { style: "margin:22px 0 10px;font-size:15px" }, `Time per stage at ${fmt(last.rows)} rows`),
+    stageBars(scaling.stages.map((stage) => ({ stage, label: scaling.labels[stage], fn: last.paradigms.functional.stages[stage], imp: last.paradigms.imperative.stages[stage] })), fmtMs, "slower"));
+}
+
+function renderResult(result) {
+  const r = result.result, spec = result.spec, q = r.quality;
+  const out = [renderRace(result), tabs()];
+  if (state.tab === "compare") {
+    out.push(h("div", { id: "tab-panel", role: "tabpanel", "aria-labelledby": "tab-compare", class: "results" }, renderCompare()));
+    return out;
+  }
+  const corr = spec.analysis && spec.analysis.correlation;
+  out.push(h("div", { class: "tiles" },
+    tile("Rows kept", `${fmt(q.output_rows)}`, `of ${fmt(q.input_rows)} loaded`),
+    tile("Missing cells", `${fmt(q.missing_after)}`, `${fmt(q.missing_before)} before cleaning; growth adds gaps for first rows`),
+    corr ? tile("Correlation", r.correlation == null ? "Undefined" : r.correlation.toFixed(3), `Pearson, ${corr[0]} and ${corr[1]}`) : null,
+    r.aggregation ? tile("Groups", fmt(r.aggregation.total_rows), `by ${spec.aggregation.group_by}`) : null));
+
+  const charts = [];
+  if (r.aggregation && r.aggregation.rows.length) {
+    const a = spec.aggregation;
+    const valueName = `${a.function[0].toUpperCase()}${a.function.slice(1)} of ${a.column}`;
+    const { holder, toggle } = chartWithTable(barChart(r.aggregation.rows.map((row) => row[0] ?? "missing"), r.aggregation.rows.map((row) => row[1]), valueName), r.aggregation);
+    charts.push(h("div", { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", {}, h("h2", {}, `${valueName} by ${a.group_by}`), h("p", { class: "sub" }, "Bar chart of the aggregation table")), toggle), holder));
+  }
+  if (r.trend && r.trend.rows.length) {
+    const t = spec.analysis.trend;
+    const period = { D: "day", M: "month", Y: "year" }[t.frequency || "M"];
+    const valueName = `Total ${t.column} per ${period}`;
+    const { holder, toggle } = chartWithTable(lineChart(r.trend.rows.map((row) => row[0]), r.trend.rows.map((row) => row[1]), valueName), r.trend);
+    charts.push(h("div", { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", {}, h("h2", {}, valueName), h("p", { class: "sub" }, `By ${t.date}; periods with no rows are left out`)), toggle), holder));
+  }
+  if (charts.length) out.push(h("div", { class: "charts" }, charts));
+  else out.push(h("div", { class: "panel" }, h("h2", {}, "Charts"), h("p", { class: "sub", style: "margin:0" }, "Turn on Aggregate for a bar chart, or Trend over time for a line chart.")));
+
+  const summary = Object.entries(r.summary);
+  if (summary.length) {
+    const metrics = ["count", "mean", "median", "variance", "min", "max"];
+    out.push(h("div", { class: "panel" }, h("h2", {}, "Statistics"),
+      h("p", { class: "sub" }, "Sample variance (n−1). Missing and infinite values are ignored."),
+      dataTable({ columns: ["column", ...metrics], rows: summary.map(([name, m]) => [name, ...metrics.map((k) => m[k])]) })));
+  }
+
+  const data = r.data;
+  out.push(h("div", { class: "panel" },
+    h("div", { class: "panel-head" },
+      h("div", {}, h("h2", {}, "Processed data"),
+        h("p", { class: "sub" }, data.total_rows > 100 ? `First 100 of ${fmt(data.total_rows)} rows` : `${fmt(data.total_rows)} rows`)),
+      h("button", { class: "btn small", type: "button", onclick: () => download("processed.csv", toCsv(data), "text/csv") },
+        data.total_rows > data.rows.length ? `Download first ${fmt(data.rows.length)} rows (CSV)` : "Download CSV")),
+    dataTable(data, 100)));
+
+  const specText = JSON.stringify(spec, null, 2);
+  out.push(h("div", { class: "panel" },
+    h("details", {},
+      h("summary", {}, "Configuration used"),
+      h("p", { class: "sub", style: "margin-top:8px" }, "Save it and repeat the run from the command line: ",
+        h("code", {}, `python -m functional.main <dataset> --config pipeline.json --output output/run --charts`)),
+      h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: () => download("pipeline.json", specText + "\n", "application/json") }, "Download pipeline.json")),
+      h("pre", { class: "spec" }, specText))));
+  const [race, tabBar, ...panels] = out;
+  return [race, tabBar, h("div", { id: "tab-panel", role: "tabpanel", "aria-labelledby": "tab-results", class: "results" }, panels)];
+}
+function tile(label, value, note) {
+  return h("div", { class: "tile" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), note ? h("div", { class: "note" }, note) : null);
+}
+
+function renderPreview() {
+  const p = state.preview;
+  return h("div", { class: "panel" },
+    h("h2", {}, "Dataset preview"),
+    h("p", { class: "sub" }, `${fmt(p.rows)} rows, ${p.columns.length} columns${state.standardize ? ", after standardization" : ""}. Set up the stages on the left, then run.`),
+    h("div", { class: "columns" }, p.columns.map((c) => h("span", { class: "chip" }, c.name, h("span", { class: "kind" }, c.kind),
+      c.missing ? h("span", { class: "gap" }, `${c.missing} missing`) : null))),
+    dataTable(p.head));
+}
+
+function renderResults() {
+  observers.splice(0).forEach((o) => o.disconnect());
+  hideTip();
+  const root = document.getElementById("results");
+  root.classList.toggle("busy", state.busy);
+  const parts = [];
+  if (state.error) parts.push(h("div", { class: "alert", role: "alert" }, cross(), h("p", {}, h("b", {}, "Could not complete that. "), state.error)));
+  if (state.result) parts.push(...renderResult(state.result));
+  else if (state.preview) parts.push(renderPreview());
+  else if (!state.busy || !state.source) {
+    const formats = state.info ? state.info.formats.map((f) => f.toUpperCase()).join(", ") : "CSV, JSON";
+    parts.push(h("div", { class: "panel empty" }, h("strong", {}, "Load a dataset to begin"),
+      `Pick one of the samples on the left, or upload your own ${formats} file. Then press "Use demo settings" to fill in a complete example pipeline.`));
+  }
+  root.replaceChildren(...parts);
+}
+
+function render() {
+  const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  renderBuilder();
+  renderResults();
+  if (key) {
+    const again = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (again) again.focus();
+  }
+}
+
+(async () => {
+  try { state.info = await api("/api/info"); }
+  catch (error) { state.error = `The server is not responding: ${error.message}`; }
+  render();
+})();
+</script>
+</body>
+</html>

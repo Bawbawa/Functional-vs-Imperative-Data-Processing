@@ -10,11 +10,13 @@ from application.runtime import ApplicationRuntime
 from functional import analysis as functional_analysis
 from functional import missing_values as functional_missing
 from functional import transform as functional_transform
+from functional.complexity import COMPLEXITY as functional_complexity
 from functional.pipeline import run_pipeline as functional_pipeline
 from functional.standardization import standardize_dataset as functional_standardize
 from imperative import analysis as imperative_analysis
 from imperative import missing_values as imperative_missing
 from imperative import transform as imperative_transform
+from imperative.complexity import COMPLEXITY as imperative_complexity
 from imperative.pipeline import run_pipeline as imperative_pipeline
 from imperative.standardization import standardize_dataset as imperative_standardize
 from infrastructure.repositories import (
@@ -84,6 +86,7 @@ register_processing_style(
         functional_standardize,
         functional_transform,
         functional_analysis,
+        functional_complexity,
     ),
 )
 register_processing_style(
@@ -94,6 +97,7 @@ register_processing_style(
         imperative_standardize,
         imperative_transform,
         imperative_analysis,
+        imperative_complexity,
     ),
 )
 

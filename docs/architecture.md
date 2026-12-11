@@ -45,6 +45,12 @@ processing pipelines remain unchanged.
 | `presentation/charts.py` | Chart rendering |
 | `presentation/interactive.py` | Interactive analysis display with injectable chart writer |
 | `presentation/paths.py` | Choose a non-existing interactive output filename |
+| `presentation/web.py` | Local HTTP adapter: uploads, preview, and runs through `application.service`; strict JSON output |
+| `presentation/web_static/index.html` | Browser UI: pipeline form, SVG charts with tooltips and table views, paradigm comparison |
+| `application/comparison.py` | Compare two `PipelineResult`s with tolerance (used by the web app and `scripts/compare.py`) |
+| `application/profiling.py` | Stage runner (same order as both pipelines, guarded by an equality test), per-stage time and `tracemalloc` memory, scaling and fitted growth |
+| `functional/complexity.py`, `imperative/complexity.py` | Each paradigm's per-stage technique and Big-O, injected through `ProcessingStyle.complexity` |
+| `webapp.py` | Web composition root: builds both runtimes, sample datasets, and the demo configuration |
 | `functional/`, `imperative/` | Cleaning, standardization, transformation, analysis, pipeline |
 | `common/validation.py` | Pure parsing, column checks, and upfront pipeline specification validation |
 
@@ -103,6 +109,28 @@ result = process_dataset(reader, run_pipeline, specification)
 create_repository(Path("processed.csv")).write(result["data"])
 ```
 
+## Web interface
+
+The browser UI is a third presentation adapter beside the CLI and the menus. It
+adds no processing logic: `webapp.py` (a composition root, like `bootstrap.py`)
+injects both `ApplicationRuntime`s into `presentation.web.WebApplication`, whose
+`run` loads the dataset once and passes it to `process_dataset` for each selected
+pipeline through an in-memory `DatasetReader`. Timing therefore excludes file
+parsing. The timings are single runs (the first pipeline also pays warm-up), so
+use `scripts/compare.py` for real measurements. Form fields arrive as text: after
+the specification is validated, `application.service.type_filter_values` converts
+each filter value to its column's type with a style's `parse_condition_value`
+(in "both" mode the first style's, once, outside the timed runs). The CLI uses the
+same step through `process_dataset(..., style)`, so a `--config` file with
+`"value": "2026-01-10"` on a date column works for both paradigms. Pandas
+`TypeError`s caused by settings that do not fit the data become 400 responses
+with the message; elsewhere `TypeError` is still left uncaught so real bugs surface.
+Results are converted to strict JSON (NaN and infinity
+become `null`, dates become ISO strings). The server uses only the standard
+library, binds to 127.0.0.1, rejects foreign `Host` headers, and stores uploads
+in a temporary folder removed at shutdown. The request handlers are plain methods,
+so `tests/test_web.py` exercises them both directly and over real HTTP.
+
 ## Adapter substitution and boundary guards
 
 `tests/test_runtime.py` verifies:
@@ -110,5 +138,7 @@ create_repository(Path("processed.csv")).write(result["data"])
 - Failing read *and* failing write adapters rolling back cleanly without leaving partial output directories.
 - Malformed pipeline JSON configurations failing fast with descriptive validation messages.
 - Injecting a custom multi-table format (e.g. virtual DuckDB) into the interactive UI without modifying presentation code.
+
+`tests/test_profiling.py` checks that the stage runner reproduces both pipelines exactly, that measurements never mutate input or leave `tracemalloc` running, and that each paradigm documents every stage.
 
 `tests/test_architecture.py` recursively checks all packages to forbid core/UI imports of concrete infrastructure, forbid SQL/SQLite outside `sqlite.py`, forbid hardcoded `"sqlite"` format branches in presentation, and assert at runtime that every concrete adapter and processing strategy satisfies its `Protocol`.

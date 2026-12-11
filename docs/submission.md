@@ -16,7 +16,7 @@ Full marks cannot be guaranteed without the TA's rubric and your presentation.
 | Aggregate by key | Sum, mean, count, min, max |
 | Mean, median, variance | Both implementations; hand-calculated expected-value tests |
 | Trend or correlation | Both implemented: chronological totals and Pearson correlation |
-| Optional visualization | Bar aggregation chart and chronological line chart |
+| Optional visualization | Bar aggregation chart and chronological line chart: PNG files from batch `--charts` and the interactive menus, plus interactive SVG charts in the web app |
 | Save/display results | CSV/JSON/SQLite repositories, console summaries, batch JSON report |
 
 ## Defined behavior and limits
@@ -63,6 +63,12 @@ These are potential bonus material, not promised marks:
 7. Repository architecture with segregated interfaces, dependency injection,
    interchangeable processing strategies, and architecture-boundary tests.
 8. Repeated timing experiment with explicit limitations and correctness checks.
+9. Local web app (`python -m webapp`): configure the pipeline in a browser, run both
+   implementations on the same data, see whether they agree and their timings,
+   explore interactive bar/line charts, and download the processed CSV and the
+   configuration for the CLI. Its **Compare paradigms** tab measures each stage's
+   time and memory, shows each stage's Big-O and the technique behind it, and runs
+   a scaling test (see `docs/comparison.md`).
 
 ## Further bonus ideas, in priority order
 
@@ -80,4 +86,6 @@ These are potential bonus material, not promised marks:
    extra scope, not necessary under the PDF's any-language rule.
 
 Ask the TA which of these earns credit before spending presentation time on them.
-Prioritize explaining and defending the current implementation over adding a large UI.
+In the presentation, use the web app to show the result, but spend most of the time
+explaining and defending the two processing cores. The UI is a thin adapter over
+them, not the subject of the project.
