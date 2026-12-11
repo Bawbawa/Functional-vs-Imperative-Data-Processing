@@ -1,8 +1,9 @@
 """Immutable dependencies assembled once at the executable boundary."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 from .ports import DatasetRepository, TableCatalog
 from .processing import ProcessingStyle
@@ -17,5 +18,6 @@ class ApplicationRuntime:
     name: str
     processing: ProcessingStyle
     repositories: RepositoryFactory
-    catalogs: Callable[[Path], TableCatalog]
+    catalogs: Callable[[Path], TableCatalog | None]
     detect_format: Callable[[Path], str]
+    supported_formats: tuple[str, ...] = ("csv", "json", "sqlite")
