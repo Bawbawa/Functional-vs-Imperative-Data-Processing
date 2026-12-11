@@ -4,12 +4,7 @@ import sys
 from pathlib import Path
 
 from application.ports import StorageError
-from bootstrap import (
-    create_processing_style,
-    create_repository,
-    create_table_catalog,
-    detect_format,
-)
+from application.runtime import ApplicationRuntime
 
 from . import prompts
 from .interactive import analyze
@@ -56,31 +51,31 @@ def configure_transform(dataset, transform):
             return dataset, None
 
 
-def interactive(paradigm):
-    style = create_processing_style(paradigm)
-    missing, standardization, transform = style.missing, style.standardization, style.transform
+def interactive(runtime: ApplicationRuntime):
+    style = runtime.processing
+    missing, transform = style.missing, style.transform
     while True:
         try:
             source = Path(prompts.get_dataset_path())
-            format = detect_format(source)
+            format = runtime.detect_format(source)
             if not prompts.confirm_format(format):
                 continue
             table = None
             if format == "sqlite":
-                tables = create_table_catalog(source).list_tables()
+                tables = runtime.catalogs(source).list_tables()
                 if not tables:
                     raise ValueError("The database has no tables.")
                 table = prompts.select_sqlite_table(tables)
                 if not prompts.confirm_table(table):
                     continue
-            dataset = create_repository(source, table).read()
+            dataset = runtime.repositories(source, table).read()
             if dataset.empty:
                 raise ValueError("The dataset has no rows.")
             print(dataset.head(10).to_string(index=False))
             if not prompts.confirm_dataset_contents():
                 continue
             if prompts.confirm_standardization():
-                dataset = standardization.standardize_dataset(dataset)
+                dataset = style.standardize(dataset)
             report = missing.analyze_missing_values(dataset)
             print("Missing values:", report["missing_per_column"])
             if report["total_missing"]:
@@ -96,28 +91,28 @@ def interactive(paradigm):
             analyze(dataset, style.analysis)
             output = build_output_path(source)
             if prompts.confirm_save(output):
-                print("Saved:", create_repository(output, table).write(dataset))
+                print("Saved:", runtime.repositories(output, table).write(dataset))
             if aggregated is not None:
                 output = build_output_path(source, "aggregated")
                 if prompts.confirm_save_aggregation(output):
                     print(
                         "Saved:",
-                        create_repository(output, f"{table}_aggregated" if table else None).write(
-                            aggregated
-                        ),
+                        runtime.repositories(
+                            output, f"{table}_aggregated" if table else None
+                        ).write(aggregated),
                     )
             return
         except (OSError, ValueError, TypeError, StorageError) as error:
             print(f"Error: {error}\nPlease try again.")
 
 
-def main(paradigm):
+def main(runtime: ApplicationRuntime):
     if len(sys.argv) > 1:
         from .cli import main as run_cli
 
-        run_cli(paradigm)
+        run_cli(runtime)
     else:
         try:
-            interactive(paradigm)
+            interactive(runtime)
         except (EOFError, KeyboardInterrupt):
             print("\nCancelled.")
