@@ -7,7 +7,9 @@ processing function, or demo script.
 ```mermaid
 flowchart TD
     Entry[functional.main / imperative.main] --> UI[presentation: menus and CLI]
-    UI --> Wiring[bootstrap: select and inject implementations]
+    Entry --> Wiring[bootstrap: select and inject implementations]
+    Wiring --> Runtime[immutable runtime with explicit capability contracts]
+    Runtime --> UI
     UI --> Service[application.service]
     Service --> Ports[application.ports: reader and pipeline contracts]
     Wiring --> Repos[infrastructure.repositories: CSV / JSON / SQLite]
@@ -17,7 +19,9 @@ flowchart TD
 ```
 
 `bootstrap.py` is the composition root. It is the place allowed to know both
-concrete storage adapters and the chosen processing style. Adding a new format
+concrete storage adapters and the chosen processing style. Entry points create an
+immutable `ApplicationRuntime` and pass it to presentation. Presentation never
+imports the composition root or resolves its own dependencies. Adding a new format
 means implementing its repository and registering it here; the service and both
 processing pipelines remain unchanged.
 
@@ -26,6 +30,8 @@ processing pipelines remain unchanged.
 | Module | Responsibility |
 |---|---|
 | `application/ports.py` | Reader, writer, table catalog, and pipeline contracts; storage error |
+| `application/processing.py` | Explicit cleaning, transformation, and analysis capabilities |
+| `application/runtime.py` | Immutable injected runtime and repository factory contract |
 | `application/service.py` | Load through an injected reader, then invoke an injected pipeline |
 | `infrastructure/repositories/csv.py` | CSV reading/writing only |
 | `infrastructure/repositories/json.py` | JSON reading/writing only |
@@ -67,7 +73,9 @@ processing pipelines remain unchanged.
    while `create_processing_style` selects the algorithms.
 5. **Dependency injection:** the service receives its reader and pipeline; report
    export receives its writer factory. No container framework or service locator
-   is needed inside these operations.
+   is needed inside these operations. Presentation receives the same dependencies
+   explicitly, and its tests can substitute in-memory adapters without patching
+   modules or creating source files.
 
 Python `Protocol` provides structural interfaces. Implementations do not inherit
 from a large abstract base class; their methods satisfy the contract. The two
@@ -112,3 +120,13 @@ For tests, inject a small object implementing `read()` instead of creating a rea
 file. Test the actual storage adapters separately with temporary CSV/JSON/SQLite
 files. Architectural tests prevent the processing/application layers from importing
 storage/UI modules and prevent SQL driver calls outside the SQLite repository.
+
+
+## Adapter substitution verified through the UI
+
+`tests/test_runtime.py` injects an in-memory storage adapter into the real CLI.
+The CLI reads from that adapter and writes processed data back to it despite the
+input filename not existing. A second test injects a failing adapter and verifies
+a readable error without partial output. Both processing strategies use the same
+runtime contract. Architecture guards also forbid presentation imports of
+`bootstrap` or `importlib` and prevent generic module objects in the contracts.
