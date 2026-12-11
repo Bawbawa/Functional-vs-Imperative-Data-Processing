@@ -17,7 +17,7 @@ Full marks cannot be guaranteed without the TA's rubric and your presentation.
 | Mean, median, variance | Both implementations; hand-calculated expected-value tests |
 | Trend or correlation | Both implemented: chronological totals and Pearson correlation |
 | Optional visualization | Bar aggregation chart and chronological line chart |
-| Save/display results | CSV/JSON/SQLite savers, console summaries, batch JSON report |
+| Save/display results | CSV/JSON/SQLite repositories, console summaries, batch JSON report |
 
 ## Defined behavior and limits
 
@@ -45,7 +45,7 @@ Full marks cannot be guaranteed without the TA's rubric and your presentation.
   zero; empty means/min/max are missing. Trend omits unobserved periods rather than
   inventing zero sales. Everything operates in memory; huge/out-of-core datasets
   and nested JSON records are outside scope.
-- Batch output uses a new directory and refuses existing paths. Programmatic savers
+- Batch output uses a new directory and refuses existing paths. Programmatic repository writers
   write the explicitly requested target; callers must choose a safe destination.
 - pandas 3.1 emits deprecation warnings for the imperative in-place removal API;
   behavior is tested and dependencies exclude pandas 4, where that API may change.
@@ -60,7 +60,9 @@ These are potential bonus material, not promised marks:
 4. Reusable JSON configuration and repeatable command-line demos.
 5. Row/missing-value quality report with every batch run.
 6. Automated equivalence, non-mutation, edge-case, file, and CLI tests.
-7. Repeated timing experiment with explicit limitations and correctness checks.
+7. Repository architecture with segregated interfaces, dependency injection,
+   interchangeable processing strategies, and architecture-boundary tests.
+8. Repeated timing experiment with explicit limitations and correctness checks.
 
 ## Further bonus ideas, in priority order
 

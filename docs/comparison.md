@@ -1,6 +1,7 @@
 # Explaining the two paradigms
 
-Both implementations solve the same task. The comparison concerns the processing
+Both implementations solve the same task. Storage is shared through repository
+contracts; neither processing core imports the database or file adapters. The comparison concerns the processing
 core; input, output, menus, and plotting necessarily have side effects and are shared.
 
 | Concept | Functional | Imperative |
