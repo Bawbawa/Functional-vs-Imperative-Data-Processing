@@ -2,7 +2,9 @@
 
 from math import sqrt
 
-from common.validation import numeric_pairs, numeric_values
+import pandas as pd
+
+from common.validation import numeric_pairs, numeric_values, trend_rows
 
 
 def summarize(dataset, columns):
@@ -54,3 +56,16 @@ def correlation(dataset, left, right):
     if denominator == 0:
         return None
     return numerator / denominator
+
+
+def trend(dataset, date, column, frequency="M"):
+    """Chronological totals per day, month, or year."""
+    totals = {}
+    for period, value in trend_rows(dataset, date, column, frequency):
+        if period not in totals:
+            totals[period] = 0.0
+        totals[period] += value
+    rows = []
+    for period in sorted(totals):
+        rows.append((period, totals[period]))
+    return pd.DataFrame(rows, columns=["period", "total"])
