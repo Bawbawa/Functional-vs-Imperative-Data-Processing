@@ -8,6 +8,7 @@ from time import perf_counter
 
 import pandas as pd
 
+from application.comparison import compare_results
 from bootstrap import create_processing_style, create_repository
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,18 +33,9 @@ def main():
             results[paradigm] = run(data, spec)
             times.append(perf_counter() - start)
         print(f"{paradigm}: median {median(times):.6f}s, {len(data)} rows, {args.repeats} runs")
-    left, right = results["functional"], results["imperative"]
-    for key in ("data", "aggregation", "trend"):
-        pd.testing.assert_frame_equal(left[key], right[key], check_dtype=False, rtol=1e-10)
-    for column in left["summary"]:
-        for metric, value in left["summary"][column].items():
-            other = right["summary"][column][metric]
-            if value is None:
-                assert other is None
-            else:
-                assert abs(value - other) <= 1e-9 * max(1, abs(value))
-    assert abs(left["correlation"] - right["correlation"]) < 1e-10
-    assert left["quality"] == right["quality"]
+    differences = compare_results(results["functional"], results["imperative"])
+    if differences:
+        raise SystemExit("Results differ:\n" + "\n".join(differences))
     print(
         "Equivalent results confirmed. Timing includes pandas overhead; it is not a universal paradigm ranking."
     )

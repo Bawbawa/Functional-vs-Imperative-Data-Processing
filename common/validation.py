@@ -65,7 +65,7 @@ def validate_pipeline_spec(spec: Any) -> None:
             raise ValueError("'aggregation' must include 'group_by', 'column', and 'function'.")
 
     analysis = spec.get("analysis")
-    if analysis is not None:
+    if "analysis" in spec:
         if not isinstance(analysis, Mapping):
             raise ValueError("'analysis' must be a mapping.")
         columns = analysis.get("columns", ())
