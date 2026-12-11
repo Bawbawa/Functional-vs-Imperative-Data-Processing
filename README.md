@@ -48,10 +48,15 @@ CSV dates are readable ISO dates.
 |---|---|
 | `functional/` | Non-mutating cleaning, transformations, analysis, composed pipeline |
 | `imperative/` | Loop-based algorithms, accumulators, explicitly mutable local state |
-| `common/` | Shared menus, CLI, chart rendering, input validation |
+| `application/` | Storage/pipeline contracts and dependency-injected processing service |
+| `infrastructure/repositories/` | Separate CSV, JSON, and SQLite persistence adapters |
+| `presentation/` | Shared menus, CLI, reports, and chart rendering |
+| `common/` | Pure validation helpers |
+| `bootstrap.py` | Composition root: selects concrete repositories and processing style |
 | `config/demo.json` | Complete, editable demo specification |
 | `tests/` | Unit, regression, pipeline, file, and CLI tests; sample datasets |
 | `scripts/compare.py` | Output equivalence checks and repeatable timing experiment |
+| `docs/architecture.md` | Repository boundaries, SOLID, design patterns, and API migration |
 | `docs/comparison.md` | Paradigm explanation and presentation questions |
 | `docs/submission.md` | Requirement mapping, behavior contract, and bonus ideas |
 | `docs/changes.md` | Detailed record of what was completed, fixed, and reorganized |
@@ -60,6 +65,11 @@ Core entry point: `run_pipeline(dataframe, specification)` in either package's
 `pipeline.py`. It returns `data`, `aggregation`, `summary`, `correlation`, `trend`,
 and `quality`. Neither pipeline changes its input dataset or configuration.
 Individual imperative cleaning/column functions deliberately mutate their input.
+
+Persistence goes through repositories. SQL and SQLite driver calls exist only in
+`infrastructure/repositories/sqlite.py`. The service depends on reader/pipeline
+contracts, and storage adapters are selected in `bootstrap.py`. See
+[architecture and SOLID mapping](docs/architecture.md).
 
 ## Configuration
 

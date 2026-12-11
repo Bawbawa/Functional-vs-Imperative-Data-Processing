@@ -61,3 +61,25 @@ plus optional visualization. Additional bonus suggestions are in `submission.md`
   in this environment. These are observations, not performance guarantees.
 - Example artifacts are in ignored `output/functional`, `output/imperative`, and
   `output/sqlite-demo`; choose new output names to rerun without overwriting them.
+
+
+## Repository and SOLID refactor
+
+- Removed duplicated storage/schema/visualization modules from both paradigm
+  folders. Their processing algorithms and public pipeline entry points are intact.
+- Added CSV, JSON, and SQLite repositories. All production SQL, SQLite imports,
+  identifier quoting, connection handling, and table listing are in one module.
+- Added segregated reader/writer/catalog protocols and a shared storage error.
+- Added an application service with injected reader and processing strategy, plus
+  a composition root to select implementations. No dependency-injection framework.
+- Moved menus, CLI, analysis display, and charts from `common` into `presentation`;
+  separated batch reporting from argument parsing. `common` now holds pure helpers.
+- Updated the demo database generator to use repositories rather than direct SQL.
+- Added repository contract tests, quoted-table tests, storage-error tests, an
+  in-memory service test, architecture guards, and both-paradigm CLI tests for all
+  three source formats. Previous duplicated loader tests moved to repository tests.
+- Documented SOLID, patterns, dependency direction, and the internal API migration
+  in `docs/architecture.md`.
+
+Repository refactor verification: **133 tests passed**, with the same five pandas
+in-place-removal deprecation warnings; lint, formatting, and whitespace checks pass.
