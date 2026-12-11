@@ -29,38 +29,32 @@ processing pipelines remain unchanged.
 
 | Module | Responsibility |
 |---|---|
-| `application/ports.py` | Reader, writer, table catalog, and pipeline contracts; storage error |
+| `application/contracts.py` | Explicit `TypedDict` result, summary, quality, and missing-data structures |
+| `application/ports.py` | Runtime-checkable reader, writer, table catalog, chart writer, and pipeline ports; storage errors |
 | `application/processing.py` | Explicit cleaning, transformation, and analysis capabilities |
-| `application/runtime.py` | Immutable injected runtime and repository factory contract |
-| `application/service.py` | Load through an injected reader, then invoke an injected pipeline |
-| `infrastructure/repositories/csv.py` | CSV reading/writing only |
-| `infrastructure/repositories/json.py` | JSON reading/writing only |
-| `infrastructure/repositories/sqlite.py` | SQL, identifier quoting, connections, table listing, persistence |
-| `bootstrap.py` | Resolve formats and assemble concrete dependencies |
-| `presentation/app.py` | Guided workflow and user decisions |
-| `presentation/cli.py` | Parse command-line arguments and invoke the use case |
-| `presentation/prompts.py` | Input prompts and menu validation |
-| `presentation/reporting.py` | Export results through an injected writer factory |
+| `application/runtime.py` | Immutable injected runtime, optional catalog lookup, and repository factory contract |
+| `application/service.py` | Coordinate dataset loading, table listing, saving, and validated batch processing |
+| `infrastructure/repositories/csv.py` | UTF-8 CSV reading/writing only |
+| `infrastructure/repositories/json.py` | UTF-8 JSON reading/writing only |
+| `infrastructure/repositories/sqlite.py` | `SQLiteTableCatalog` (schema discovery) and `SQLiteRepository` (SQL, identifier quoting, connections, persistence) |
+| `bootstrap.py` | Extensible format and strategy registries (`register_format`, `register_processing_style`) |
+| `presentation/app.py` | Decomposed interactive workflow delegating persistence to `application.service` |
+| `presentation/cli.py` | Parse command-line arguments, load UTF-8 config, and invoke the batch use case |
+| `presentation/prompts.py` | Format-agnostic input prompts and menu validation |
+| `presentation/reporting.py` | Atomic batch export through injected dataset and chart writers with rollback on failure |
 | `presentation/charts.py` | Chart rendering |
-| `presentation/interactive.py` | Interactive analysis display |
+| `presentation/interactive.py` | Interactive analysis display with injectable chart writer |
 | `presentation/paths.py` | Choose a non-existing interactive output filename |
 | `functional/`, `imperative/` | Cleaning, standardization, transformation, analysis, pipeline |
-| `common/validation.py` | Pure parsing and validation shared by the cores |
+| `common/validation.py` | Pure parsing, column checks, and upfront pipeline specification validation |
 
 ## SOLID, applied concretely
 
-- **Single responsibility:** storage adapters do persistence, processors transform
-  data, the service coordinates, and presentation handles user interaction.
-- **Open/closed:** new storage adapters or processing strategies do not require
-  editing `process_dataset`. Registration changes belong in the composition root.
-- **Liskov substitution:** every repository provides the same read/write behavior
-  and storage-error contract. Shared contract tests exercise CSV, JSON, and SQLite.
-  The in-memory test reader also works with the service without a file or database.
-- **Interface segregation:** readers need only `read`, writers only `write`.
-  `TableCatalog` is separate: CSV/JSON are not forced to invent table-listing methods.
-- **Dependency inversion:** the service imports protocols, not concrete repository
-  classes. Its reader and processing function are supplied by its caller. Exporting
-  similarly receives a writer factory rather than constructing storage adapters.
+- **Single responsibility:** storage adapters do persistence (`SQLiteTableCatalog` lists tables while `SQLiteRepository` reads/writes a table), processors transform data, `application.service` coordinates use cases, and presentation handles user interaction.
+- **Open/closed:** `bootstrap.register_format` binds extensions, repository builders, and optional multi-table catalogs in one place. Presentation contains zero format-name branches (not even `"sqlite"`): adding a new single- or multi-table format requires no edits to `application` or `presentation`.
+- **Liskov substitution:** every repository provides the same read/write behavior and `StorageError` contract (including `InvalidStorageTargetError(StorageError, ValueError)` when a multi-table repository is invoked without a valid table). Shared contract tests exercise CSV, JSON, SQLite, and in-memory adapters.
+- **Interface segregation:** readers need only `read`, writers only `write`, chart renderers only `ChartWriter`, and multi-table formats expose `TableCatalog` separately via optional `runtime.catalogs(path)` lookup.
+- **Dependency inversion:** `application.service` and `presentation` depend on `Protocol` and `TypedDict` contracts in `application/`, never concrete repository classes or dynamic `importlib` lookups.
 
 ## Patterns used
 
@@ -69,35 +63,28 @@ processing pipelines remain unchanged.
    shared storage contract and `StorageError`.
 3. **Strategy:** choose the functional or imperative pipeline through the same
    callable contract. A strategy can be a function; it needs no artificial class.
-4. **Factory/composition root:** `create_repository` selects a format adapter,
-   while `create_processing_style` selects the algorithms.
-5. **Dependency injection:** the service receives its reader and pipeline; report
-   export receives its writer factory. No container framework or service locator
-   is needed inside these operations. Presentation receives the same dependencies
-   explicitly, and its tests can substitute in-memory adapters without patching
-   modules or creating source files.
+4. **Registry / Factory / Composition root:** `register_format` and `create_repository`
+   select format and catalog adapters, while `register_processing_style` and
+   `create_processing_style` select processing algorithms.
+5. **Dependency injection:** both CLI and interactive workflows receive an immutable
+   `ApplicationRuntime` assembled once at startup; batch export and interactive
+   analysis also accept injectable dataset and chart writers.
 
-Python `Protocol` provides structural interfaces. Implementations do not inherit
-from a large abstract base class; their methods satisfy the contract. The two
-processing cores retain functions because the assignment explicitly compares
-functional and imperative processing, not two object-oriented class hierarchies.
+Python `@runtime_checkable` `Protocol` classes and `TypedDict` definitions provide
+explicit structural contracts without forcing object-oriented class hierarchies onto
+the functional and imperative processing cores.
 
 ## Persistence policy
 
 - SQLite reads use a read-only URI, so an absent input database is never created.
-- SQL and SQLite driver calls exist only in `sqlite.py` (apart from test fixtures).
-- Table names are quoted as identifiers; parameters cannot bind an SQL identifier.
-- Connections are explicitly closed. A SQLite transaction context alone would not
-  close a connection, so the repository also uses `contextlib.closing`.
-- Writes replace the requested table, preserving other tables. This is the previous
-  API's policy, not an append or migration API. Programmatic callers choose targets;
-  the interfaces provide output-name/directory collision protection.
-- SQL/driver errors are translated into `StorageError`. Presentation does not catch
-  SQLite-specific exception types.
-
-Keeping two short SQL statements in the repository is intentional. A separate SQL
-file or ORM would add indirection without improving this generic dataset reader.
-The important boundary is that no caller needs to know the query or connection.
+- SQL and SQLite driver calls exist only in `sqlite.py` (apart from closed test fixtures).
+- Table names are quoted as identifiers; missing/blank/NUL table names raise
+  `InvalidStorageTargetError` (a `StorageError` and `ValueError`) before opening any file.
+- Connections are explicitly closed via `contextlib.closing`.
+- Writes replace the requested table, preserving other tables.
+- Batch exports (`export_results`) roll back and remove the newly created output
+  directory if any dataset write, JSON write, or chart export fails—leaving zero
+  partial output behind on either read or write failures.
 
 ## API migration
 
@@ -116,17 +103,12 @@ result = process_dataset(reader, run_pipeline, specification)
 create_repository(Path("processed.csv")).write(result["data"])
 ```
 
-For tests, inject a small object implementing `read()` instead of creating a real
-file. Test the actual storage adapters separately with temporary CSV/JSON/SQLite
-files. Architectural tests prevent the processing/application layers from importing
-storage/UI modules and prevent SQL driver calls outside the SQLite repository.
+## Adapter substitution and boundary guards
 
+`tests/test_runtime.py` verifies:
+- Injecting an in-memory storage adapter into the real CLI for both paradigms.
+- Failing read *and* failing write adapters rolling back cleanly without leaving partial output directories.
+- Malformed pipeline JSON configurations failing fast with descriptive validation messages.
+- Injecting a custom multi-table format (e.g. virtual DuckDB) into the interactive UI without modifying presentation code.
 
-## Adapter substitution verified through the UI
-
-`tests/test_runtime.py` injects an in-memory storage adapter into the real CLI.
-The CLI reads from that adapter and writes processed data back to it despite the
-input filename not existing. A second test injects a failing adapter and verifies
-a readable error without partial output. Both processing strategies use the same
-runtime contract. Architecture guards also forbid presentation imports of
-`bootstrap` or `importlib` and prevent generic module objects in the contracts.
+`tests/test_architecture.py` recursively checks all packages to forbid core/UI imports of concrete infrastructure, forbid SQL/SQLite outside `sqlite.py`, forbid hardcoded `"sqlite"` format branches in presentation, and assert at runtime that every concrete adapter and processing strategy satisfies its `Protocol`.

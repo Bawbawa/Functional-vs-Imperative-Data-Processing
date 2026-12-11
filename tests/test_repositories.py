@@ -1,12 +1,19 @@
 """The same storage contract applies to every repository implementation."""
 
 import sqlite3
+from contextlib import closing
 
 import pandas as pd
 import pytest
 
-from application.ports import StorageError
-from infrastructure.repositories import CsvRepository, JsonRepository, SQLiteRepository
+from application.ports import InvalidStorageTargetError, StorageError
+from bootstrap import create_table_catalog, find_table_catalog
+from infrastructure.repositories import (
+    CsvRepository,
+    JsonRepository,
+    SQLiteRepository,
+    SQLiteTableCatalog,
+)
 
 
 @pytest.fixture(params=[CsvRepository, JsonRepository, SQLiteRepository])
@@ -39,12 +46,12 @@ def test_sqlite_quotes_table_names_and_preserves_other_tables(tmp_path):
     unusual.write(pd.DataFrame({"value": [2]}))
     assert normal.read()["value"].tolist() == [1]
     assert unusual.read()["value"].tolist() == [2]
-    assert normal.list_tables() == ['odd"; DROP TABLE sales; --', "sales"]
+    assert SQLiteTableCatalog(path).list_tables() == ['odd"; DROP TABLE sales; --', "sales"]
 
 
 def test_sqlite_excludes_internal_tables_and_replaces_only_target(tmp_path):
     path = tmp_path / "data.db"
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("CREATE TABLE keep (id INTEGER PRIMARY KEY AUTOINCREMENT)")
     repo = SQLiteRepository(path, "sales")
     repo.write(pd.DataFrame({"value": [1, 2]}))
@@ -53,8 +60,12 @@ def test_sqlite_excludes_internal_tables_and_replaces_only_target(tmp_path):
     assert repo.read()["value"].tolist() == [3]
 
 
-def test_sqlite_requires_table_before_opening_database(tmp_path):
+def test_sqlite_requires_table_before_opening_database_and_honors_storage_error_lsp(tmp_path):
     repo = SQLiteRepository(tmp_path / "absent.db")
+    with pytest.raises(InvalidStorageTargetError, match="table"):
+        repo.write(pd.DataFrame({"x": [1]}))
+    with pytest.raises(StorageError, match="table"):
+        repo.read()
     with pytest.raises(ValueError, match="table"):
         repo.write(pd.DataFrame({"x": [1]}))
     assert not repo.path.exists()
@@ -65,6 +76,16 @@ def test_sqlite_reports_missing_table_and_invalid_database(tmp_path):
     SQLiteRepository(path, "sales").write(pd.DataFrame({"value": [1]}))
     with pytest.raises(StorageError):
         SQLiteRepository(path, "absent").read()
-    path.write_text("not a database")
+    path.write_text("not a database", encoding="utf-8")
     with pytest.raises(StorageError):
-        SQLiteRepository(path).list_tables()
+        SQLiteTableCatalog(path).list_tables()
+
+
+def test_catalog_segregation_between_single_and_multi_table_formats(tmp_path):
+    db_path = tmp_path / "sales.db"
+    SQLiteRepository(db_path, "orders").write(pd.DataFrame({"id": [1]}))
+    assert find_table_catalog(tmp_path / "sales.csv") is None
+    assert find_table_catalog(tmp_path / "sales.json") is None
+    assert create_table_catalog(db_path).list_tables() == ["orders"]
+    with pytest.raises(ValueError, match="not supported"):
+        create_table_catalog(tmp_path / "sales.csv")
