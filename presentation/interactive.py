@@ -1,13 +1,11 @@
 """Optional analysis at the interactive I/O boundary."""
 
-import importlib
 import json
 
 
-def analyze(dataset, paradigm):
+def analyze(dataset, analysis):
     if input("\nRun statistical analysis? [y/N]: ").strip().lower() != "y":
         return
-    analysis = importlib.import_module(f"{paradigm}.analysis")
     print("Columns:", ", ".join(map(str, dataset.columns)))
     columns = [
         name.strip()

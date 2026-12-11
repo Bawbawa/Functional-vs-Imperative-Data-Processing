@@ -1,11 +1,19 @@
 """Interactive shell shared by both paradigms; processing stays in separate modules."""
 
-import importlib
-import sqlite3
 import sys
+from pathlib import Path
+
+from application.ports import StorageError
+from bootstrap import (
+    create_processing_style,
+    create_repository,
+    create_table_catalog,
+    detect_format,
+)
 
 from . import prompts
 from .interactive import analyze
+from .paths import build_output_path
 
 
 def configure_missing(dataset, missing):
@@ -49,25 +57,23 @@ def configure_transform(dataset, transform):
 
 
 def interactive(paradigm):
-    loader, schema, missing, standardization, transform, saver = (
-        importlib.import_module(f"{paradigm}.{name}")
-        for name in ("loaders", "schema", "missing_values", "standardization", "transform", "saver")
-    )
+    style = create_processing_style(paradigm)
+    missing, standardization, transform = style.missing, style.standardization, style.transform
     while True:
         try:
-            source = schema.validate_path(prompts.get_dataset_path())
-            format = schema.detect_format(source)
+            source = Path(prompts.get_dataset_path())
+            format = detect_format(source)
             if not prompts.confirm_format(format):
                 continue
             table = None
             if format == "sqlite":
-                tables = loader.get_sqlite_tables(source)
+                tables = create_table_catalog(source).list_tables()
                 if not tables:
                     raise ValueError("The database has no tables.")
                 table = prompts.select_sqlite_table(tables)
                 if not prompts.confirm_table(table):
                     continue
-            dataset = loader.load_dataset(source, format, table)
+            dataset = create_repository(source, table).read()
             if dataset.empty:
                 raise ValueError("The dataset has no rows.")
             print(dataset.head(10).to_string(index=False))
@@ -87,21 +93,21 @@ def interactive(paradigm):
             print(dataset.to_string(index=False))
             if aggregated is not None:
                 print("\nAggregation:\n", aggregated.to_string(index=False))
-            analyze(dataset, paradigm)
-            output = saver.build_output_path(source)
+            analyze(dataset, style.analysis)
+            output = build_output_path(source)
             if prompts.confirm_save(output):
-                print("Saved:", saver.save_dataset(dataset, output, format, table))
+                print("Saved:", create_repository(output, table).write(dataset))
             if aggregated is not None:
-                output = saver.build_output_path(source, "aggregated")
+                output = build_output_path(source, "aggregated")
                 if prompts.confirm_save_aggregation(output):
                     print(
                         "Saved:",
-                        saver.save_dataset(
-                            aggregated, output, format, f"{table}_aggregated" if table else None
+                        create_repository(output, f"{table}_aggregated" if table else None).write(
+                            aggregated
                         ),
                     )
             return
-        except (OSError, ValueError, TypeError, sqlite3.Error) as error:
+        except (OSError, ValueError, TypeError, StorageError) as error:
             print(f"Error: {error}\nPlease try again.")
 
 
