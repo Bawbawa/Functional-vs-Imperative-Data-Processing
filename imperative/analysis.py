@@ -1,6 +1,8 @@
 """Statistical analysis with loops, local state, and accumulators."""
 
-from common.validation import numeric_values
+from math import sqrt
+
+from common.validation import numeric_pairs, numeric_values
 
 
 def summarize(dataset, columns):
@@ -30,3 +32,25 @@ def summarize(dataset, columns):
             "max": values[-1] if count else None,
         }
     return result
+
+
+def correlation(dataset, left, right):
+    """Pearson correlation over complete finite pairs; None if undefined."""
+    pairs = numeric_pairs(dataset, left, right)
+    if len(pairs) < 2:
+        return None
+    total_x = total_y = 0.0
+    for x, y in pairs:
+        total_x += x
+        total_y += y
+    mean_x, mean_y = total_x / len(pairs), total_y / len(pairs)
+    numerator = squared_x = squared_y = 0.0
+    for x, y in pairs:
+        dx, dy = x - mean_x, y - mean_y
+        numerator += dx * dy
+        squared_x += dx * dx
+        squared_y += dy * dy
+    denominator = sqrt(squared_x * squared_y)
+    if denominator == 0:
+        return None
+    return numerator / denominator
