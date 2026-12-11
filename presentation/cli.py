@@ -42,7 +42,7 @@ def main(runtime: ApplicationRuntime, argv: list[str] | None = None) -> None:
     try:
         spec = _load_specification(args.config)
         reader = runtime.repositories(args.source, args.table)
-        result = process_dataset(reader, style.pipeline, spec)
+        result = process_dataset(reader, style.pipeline, spec, style)
         report = export_results(result, args.output, runtime.repositories, args.charts)
     except (OSError, ValueError, StorageError) as error:
         parser.error(str(error))
