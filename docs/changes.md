@@ -83,3 +83,19 @@ plus optional visualization. Additional bonus suggestions are in `submission.md`
 
 Repository refactor verification: **133 tests passed**, with the same five pandas
 in-place-removal deprecation warnings; lint, formatting, and whitespace checks pass.
+
+
+## Explicit adapter wiring and presentation contracts
+
+- Replaced generic module-typed processing dependencies with small capability
+  protocols for cleaning, transformation, and analysis.
+- Added an immutable application runtime containing the selected strategy and
+  storage factories. Executable entry points assemble it once; presentation
+  receives dependencies and no longer imports the composition root.
+- Replaced dynamic module discovery with an explicit strategy registry.
+- Made the CLI accept argument lists for direct, deterministic testing.
+- Verified the real CLI with interchangeable in-memory and failing adapters, and
+  added guards against dependency resolution creeping back into presentation.
+
+Final adapter-boundary verification: **139 tests passed**; lint and formatting pass.
+The five existing pandas in-place-removal deprecation warnings are unchanged.
