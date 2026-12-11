@@ -1,214 +1,98 @@
-# Data Processing Pipeline: Functional vs. Imperative Programming
+# Functional vs. Imperative Data Processing
 
-A data processing pipeline implemented twice: once using Functional Programming and once using Imperative Programming.
+Project 1 for Concepts of Programming Languages: the same dataset pipeline in two
+programming styles. Python 3.10+; pandas for tabular data, Matplotlib for optional charts.
 
-The project uses the same processing tasks in both implementations to explore how the two paradigms differ in their approach to data handling, transformations, state management, and code organization.
+## Quick start
 
-## Features
-
-The pipeline guides users through the data processing workflow, allowing them to choose which operations to perform.
-
-- **Data Loading:** Supports CSV, JSON, and SQLite databases.
-- **Schema Detection:** Automatically detects columns and their data types.
-- **Data Cleaning:** Handles missing values by filling them with defaults or removing affected rows.
-- **Data Transformation:** Filters rows, creates calculated columns, and aggregates data using sum, mean, or count.
-- **Data Analysis:** Calculates statistical summaries and performs trend and correlation analysis.
-- **Visualization:** Generates charts to explore processed data.
-- **Output:** Displays results and exports processed datasets and visualizations.
-
-## Project Structure
-
-```text
-C:.
-│   .gitignore
-│   Create_SQLiteDB.py
-│   README.md
-│   requirements.txt
-│   
-├───config
-│       settings.py
-│       
-├───docs
-│       comparison.md
-│       
-├───functional
-│   │   analysis.py
-│   │   fp_utils.py
-│   │   loaders.py
-│   │   main.py
-│   │   missing_values.py
-│   │   output.py
-│   │   pipeline.py
-│   │   prompts.py
-│   │   saver.py
-│   │   schema.py
-│   │   standardization.py
-│   │   transform.py
-│   │   visualization.py
-│   │   
-│   └───__pycache__
-│           loaders.cpython-314.pyc
-│           missing_values.cpython-314.pyc
-│           output.cpython-314.pyc
-│           prompts.cpython-314.pyc
-│           saver.cpython-314.pyc
-│           schema.cpython-314.pyc
-│           standardization.cpython-314.pyc
-│           
-├───imperative
-│   │   analysis.py
-│   │   fp_utils.py
-│   │   loaders.py
-│   │   main.py
-│   │   missing_values.py
-│   │   output.py
-│   │   pipeline.py
-│   │   prompts.py
-│   │   saver.py
-│   │   schema.py
-│   │   standardization.py
-│   │   transform.py
-│   │   visualization.py
-│   │   
-│   └───__pycache__
-│           loaders.cpython-314.pyc
-│           main.cpython-314.pyc
-│           missing_values.cpython-314.pyc
-│           output.cpython-314.pyc
-│           prompts.cpython-314.pyc
-│           saver.cpython-314.pyc
-│           schema.cpython-314.pyc
-│           standardization.cpython-314.pyc
-│           
-└───tests
-    │   test.py
-    │   test_functional-vs-imperative-standardization.py
-    │   test_missing-values.py
-    │   test_standardization.py
-    │   
-    ├───fixtures
-    │       sales.csv
-    │       sales.db
-    │       sales.json
-    │       
-    └───__pycache__
-            test_functional-vs-imperative-standardization.cpython-314.pyc
-            test_standardization.cpython-314.pyc
-```
-
-## Implementation
-
-Both versions provide the same functionality but approach the problem differently.
-
-### Functional Programming
-
-The functional implementation emphasizes:
-
-- Pure functions for data processing and analysis.
-- Immutable data rather than modifying existing state.
-- Function composition and reusable transformations.
-- Separation of side effects from the core processing logic.
-
-The core pipeline receives raw data and a processing specification, then returns the results:
-
-`(raw_rows, spec) → results`
-
-User interaction, data loading, and file output are handled separately from the core pipeline.
-
-### Imperative Programming
-
-The imperative implementation uses:
-
-- Sequential instructions to perform operations.
-- Loops and conditional statements for control flow.
-- Mutable data structures and explicit state management.
-- Step-by-step procedures for processing data.
-
-## Getting Started
-
-### Requirements
-
-- Python 3.10+
-- pip
-
-### 1. Clone the repository
+Run commands from the repository root:
 
 ```bash
-git clone <repository-url>
-cd data-pipeline
+python -m venv .venv
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m functional.main tests/fixtures/sales.csv --config config/demo.json --output output/functional --charts
+python -m imperative.main tests/fixtures/sales.csv --config config/demo.json --output output/imperative --charts
 ```
 
-### 2. Create and activate a virtual environment
+Each command prints analysis and creates `processed.csv`, `aggregation.csv`,
+`trend.csv`, `report.json`, `aggregation.png`, and `trend.png`. Output directories
+must be new: choose another name for subsequent runs. Input files are preserved.
+
+For guided menus, run `python -m functional.main` or `python -m imperative.main`
+without arguments. The menus configure cleaning, filtering, arithmetic/growth,
+aggregation, analysis, and saving. Batch mode is the easiest reproducible presentation.
+Use `--help` for all command-line options.
+
+## Sources and outputs
+
+CSV, JSON, and SQLite loading/saving are supported. JSON accepts pandas-compatible
+records or column-oriented objects. SQLite requires `--table TABLE` in batch mode.
+Create a populated demonstration database with:
 
 ```bash
-python -m venv venv
+python Create_SQLiteDB.py output/demo.db
+python -m functional.main output/demo.db --table sales --config config/demo.json --output output/sqlite-demo --charts
 ```
 
-On Windows (PowerShell):
+Create the parent directory first if it does not exist. The generator refuses to
+replace an existing database. Interactive output uses the input file's format;
+batch output uses convenient CSV files plus a strict JSON report. JSON dataset
+exports retain pandas' column orientation and timestamp encoding; standardized
+CSV dates are readable ISO dates.
 
-```powershell
-.\venv\Scripts\Activate.ps1
-```
+## Organization
 
-On Linux/macOS:
+| Location | Responsibility |
+|---|---|
+| `functional/` | Non-mutating cleaning, transformations, analysis, composed pipeline |
+| `imperative/` | Loop-based algorithms, accumulators, explicitly mutable local state |
+| `common/` | Shared menus, CLI, chart rendering, input validation |
+| `config/demo.json` | Complete, editable demo specification |
+| `tests/` | Unit, regression, pipeline, file, and CLI tests; sample datasets |
+| `scripts/compare.py` | Output equivalence checks and repeatable timing experiment |
+| `docs/comparison.md` | Paradigm explanation and presentation questions |
+| `docs/submission.md` | Requirement mapping, behavior contract, and bonus ideas |
+| `docs/changes.md` | Detailed record of what was completed, fixed, and reorganized |
+
+Core entry point: `run_pipeline(dataframe, specification)` in either package's
+`pipeline.py`. It returns `data`, `aggregation`, `summary`, `correlation`, `trend`,
+and `quality`. Neither pipeline changes its input dataset or configuration.
+Individual imperative cleaning/column functions deliberately mutate their input.
+
+## Configuration
+
+See `config/demo.json` for a complete example. Column names refer to standardized
+names when `standardize` is true (the default).
+
+- `missing`: omit to keep nulls; use `remove_rows`, `remove_columns`, or
+  `remove_empty_columns`; or provide per-column strategies for exactly the columns
+  containing missing values. Numeric: `mean`, `median`, `mode`, `zero`, `custom`.
+  Categorical: `mode`, `unknown`, `custom`. Custom values use `custom_value`.
+- `filters`: AND-combined `{column, operator, value}` conditions. Operators:
+  `>`, `>=`, `<`, `<=`, `==`, `!=`. Missing cells never match.
+- `computed_columns`: arithmetic (`left`, `operator`, `right`) or growth
+  (`column`, optional `order_by` and `group_by`); both require `name` and `type`.
+  Arithmetic `right` is a column name or a numeric constant. No arbitrary code execution.
+- `aggregation`: `{group_by, column, function}`; sum, mean, count, min, max.
+- `analysis`: numeric `columns`, optional two-column `correlation`, and optional
+  `trend` with `date`, `column`, and `frequency` (`D`, `M`, or `Y`).
+
+Pipeline order: standardize → handle missing values → filter → compute → aggregate
+and analyze. Growth therefore compares retained rows, not rows filtered out earlier.
+
+## Verification
 
 ```bash
-source venv/bin/activate
+python -m pytest -q
+python -m scripts.compare --copies 100 --repeats 3
 ```
 
-### 3. Install dependencies
+The comparison checks both implementations' outputs before reporting success.
+Timing excludes file I/O but includes pandas work. Results depend on input and
+hardware; they do not prove one paradigm is universally faster.
 
-```bash
-pip install -r requirements.txt
-```
-
-## Running the Project
-
-Run either implementation independently.
-
-**Functional:**
-
-```bash
-python -m functional.main
-```
-
-**Imperative:**
-
-```bash
-python -m imperative.main
-```
-
-## Example Workflow
-
-When the application starts, it guides the user through the following steps:
-
-1. Select a data source (CSV, JSON, or SQLite) and provide its path.
-2. Review the automatically detected columns and data types.
-3. Choose how to handle missing values.
-4. Apply optional filters.
-5. Calculate new columns, such as sales growth.
-6. Aggregate data by a selected column.
-7. Choose statistical analysis, trend analysis, or correlation.
-8. Generate charts and specify the output directory.
-
-The pipeline then processes the data according to the selected options.
-
-## Testing
-
-Run the test suite using:
-
-```bash
-pytest
-```
-
-Tests cover individual modules and pipeline behavior in both implementations.
-
-## Comparison
-
-The project includes `docs/comparison.md`, which discusses the differences between the two implementations, including:
-
-- State management and mutability.
-- Pure and impure functions.
-- Control flow and data transformations.
-- Code organization and readability.
-- Testing and maintainability.
+For formatting and linting: `pip install ruff`, then `ruff check .` and
+`ruff format --check .`. `requirements-lock.txt` records the exact environment
+used for verification; `requirements.txt` allows compatible Python versions.
