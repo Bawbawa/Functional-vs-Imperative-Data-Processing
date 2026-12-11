@@ -5,8 +5,9 @@ CATEGORICAL = "categorical"
 DATA_TYPES = (NUMERICAL, CATEGORICAL)
 
 
-def get_dataset_path():
-    print("\nSupported formats: CSV, JSON, SQLite")
+def get_dataset_path(supported_formats=("csv", "json", "sqlite")):
+    labels = ", ".join(name.upper() for name in supported_formats)
+    print(f"\nSupported formats: {labels}")
     return input("Enter the full path to your dataset: ").strip()
 
 
@@ -25,12 +26,13 @@ def confirm_format(file_format):
     return _yes_no("Is this correct? (Y/N): ")
 
 
-def select_sqlite_table(tables):
+def select_table(tables):
     if len(tables) == 1:
         print(f"\nOnly one table found: {tables[0]}")
         return tables[0]
     print("\nAvailable tables:")
-    tuple(map(lambda pair: print(f"[{pair[0]}] {pair[1]}"), enumerate(tables, start=1)))
+    for index, table_name in enumerate(tables, start=1):
+        print(f"[{index}] {table_name}")
     while True:
         try:
             choice = int(input("\nSelect a table by number: "))
@@ -138,7 +140,8 @@ def _select_strategy(data_type, heading):
     }
     options = _strategy_options(data_type)
     print(f"\n========== {heading} ({data_type}) ==========")
-    tuple(map(lambda option: print(f"{option[0]}. {labels[option[1]]}"), options))
+    for key, name in options:
+        print(f"{key}. {labels[name]}")
     choices = dict(options)
     while True:
         choice = input("Select a strategy: ").strip()
@@ -231,17 +234,13 @@ def display_configuration(configuration):
     print("\n========== Configuration Summary ==========")
     print(f"{'Column':<24} {'Type':<14} {'Strategy':<18} Custom Value")
     print("-" * 75)
-    tuple(
-        map(
-            lambda item: print(
-                f"{item[0]:<24} "
-                f"{item[1].get('data_type', '-'):<14} "
-                f"{item[1]['strategy']:<18} "
-                f"{item[1].get('custom_value') if item[1].get('custom_value') is not None else '-'}"
-            ),
-            configuration.items(),
+    for column, settings in configuration.items():
+        custom = settings.get("custom_value")
+        custom_label = custom if custom is not None else "-"
+        print(
+            f"{column:<24} {settings.get('data_type', '-'):<14} "
+            f"{settings['strategy']:<18} {custom_label}"
         )
-    )
     print("-" * 75)
 
 
@@ -286,7 +285,8 @@ def confirm_transformation():
 
 def _select_from(options, message, allow_none=False):
     """Print numbered options and return the chosen one (or None)."""
-    tuple(map(lambda pair: print(f"  {pair[0]}. {pair[1]}"), enumerate(options, start=1)))
+    for index, option in enumerate(options, start=1):
+        print(f"  {index}. {option}")
     if allow_none:
         print("  0. None")
     while True:
@@ -470,11 +470,11 @@ def display_transformation_spec(spec):
     computed = spec["computed_columns"]
     aggregation = spec["aggregation"]
     print("Filters:" if filters else "Filters: none")
-    tuple(
-        map(lambda item: print(f"  {item['column']} {item['operator']} {item['value']}"), filters)
-    )
+    for item in filters:
+        print(f"  {item['column']} {item['operator']} {item['value']}")
     print("Computed columns:" if computed else "Computed columns: none")
-    tuple(map(lambda item: print(_describe_computed_column(item)), computed))
+    for item in computed:
+        print(_describe_computed_column(item))
     print(
         f"Aggregation: {aggregation['function']} of {aggregation['column']}"
         f" by {aggregation['group_by']}"

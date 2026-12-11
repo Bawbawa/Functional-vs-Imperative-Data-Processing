@@ -3,15 +3,19 @@
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 from application.ports import StorageError
+from application.processing import MissingValues, ProcessingStyle, Transformations
 from application.runtime import ApplicationRuntime
+from application.service import list_tables, load_dataset, save_dataset
 
 from . import prompts
 from .interactive import analyze
 from .paths import build_output_path
 
 
-def configure_missing(dataset, missing):
+def configure_missing(dataset: pd.DataFrame, missing: MissingValues) -> pd.DataFrame | None:
     while True:
         types = missing.get_missing_columns_by_type(dataset)
         if prompts.select_missing_strategy() == "global":
@@ -34,7 +38,9 @@ def configure_missing(dataset, missing):
             return None
 
 
-def configure_transform(dataset, transform):
+def configure_transform(
+    dataset: pd.DataFrame, transform: Transformations
+) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     while True:
         filters = prompts.configure_filters(dataset, transform.parse_condition_value)
         columns = prompts.configure_computed_columns(dataset, transform.is_numeric_column)
@@ -51,62 +57,80 @@ def configure_transform(dataset, transform):
             return dataset, None
 
 
-def interactive(runtime: ApplicationRuntime):
+def _select_and_load_source(
+    runtime: ApplicationRuntime,
+) -> tuple[Path, str | None, pd.DataFrame] | None:
+    source = Path(prompts.get_dataset_path(runtime.supported_formats))
+    detected_format = runtime.detect_format(source)
+    if not prompts.confirm_format(detected_format):
+        return None
+    table = None
+    catalog = runtime.catalogs(source)
+    if catalog is not None:
+        table = prompts.select_table(list_tables(catalog))
+        if not prompts.confirm_table(table):
+            return None
+    dataset = load_dataset(runtime.repositories(source, table))
+    print(dataset.head(10).to_string(index=False))
+    if not prompts.confirm_dataset_contents():
+        return None
+    return source, table, dataset
+
+
+def _prepare_and_clean_dataset(
+    dataset: pd.DataFrame, style: ProcessingStyle
+) -> pd.DataFrame | None:
+    if prompts.confirm_standardization():
+        dataset = style.standardize(dataset)
+    report = style.missing.analyze_missing_values(dataset)
+    print("Missing values:", report["missing_per_column"])
+    if report["total_missing"]:
+        return configure_missing(dataset, style.missing)
+    return dataset
+
+
+def _save_interactive_outputs(
+    runtime: ApplicationRuntime,
+    source: Path,
+    table: str | None,
+    dataset: pd.DataFrame,
+    aggregated: pd.DataFrame | None,
+) -> None:
+    output = build_output_path(source)
+    if prompts.confirm_save(output):
+        print("Saved:", save_dataset(runtime.repositories(output, table), dataset))
+    if aggregated is not None:
+        agg_output = build_output_path(source, "aggregated")
+        if prompts.confirm_save_aggregation(agg_output):
+            agg_table = f"{table}_aggregated" if table else None
+            print("Saved:", save_dataset(runtime.repositories(agg_output, agg_table), aggregated))
+
+
+def interactive(runtime: ApplicationRuntime) -> None:
     style = runtime.processing
-    missing, transform = style.missing, style.transform
     while True:
         try:
-            source = Path(prompts.get_dataset_path())
-            format = runtime.detect_format(source)
-            if not prompts.confirm_format(format):
+            loaded = _select_and_load_source(runtime)
+            if loaded is None:
                 continue
-            table = None
-            if format == "sqlite":
-                tables = runtime.catalogs(source).list_tables()
-                if not tables:
-                    raise ValueError("The database has no tables.")
-                table = prompts.select_sqlite_table(tables)
-                if not prompts.confirm_table(table):
-                    continue
-            dataset = runtime.repositories(source, table).read()
-            if dataset.empty:
-                raise ValueError("The dataset has no rows.")
-            print(dataset.head(10).to_string(index=False))
-            if not prompts.confirm_dataset_contents():
+            source, table, dataset = loaded
+            cleaned = _prepare_and_clean_dataset(dataset, style)
+            if cleaned is None:
                 continue
-            if prompts.confirm_standardization():
-                dataset = style.standardize(dataset)
-            report = missing.analyze_missing_values(dataset)
-            print("Missing values:", report["missing_per_column"])
-            if report["total_missing"]:
-                dataset = configure_missing(dataset, missing)
-                if dataset is None:
-                    continue
             aggregated = None
             if prompts.confirm_transformation():
-                dataset, aggregated = configure_transform(dataset, transform)
-            print(dataset.to_string(index=False))
+                cleaned, aggregated = configure_transform(cleaned, style.transform)
+            print(cleaned.to_string(index=False))
             if aggregated is not None:
                 print("\nAggregation:\n", aggregated.to_string(index=False))
-            analyze(dataset, style.analysis)
-            output = build_output_path(source)
-            if prompts.confirm_save(output):
-                print("Saved:", runtime.repositories(output, table).write(dataset))
-            if aggregated is not None:
-                output = build_output_path(source, "aggregated")
-                if prompts.confirm_save_aggregation(output):
-                    print(
-                        "Saved:",
-                        runtime.repositories(
-                            output, f"{table}_aggregated" if table else None
-                        ).write(aggregated),
-                    )
+            analyze(cleaned, style.analysis)
+            _save_interactive_outputs(runtime, source, table, cleaned, aggregated)
             return
-        except (OSError, ValueError, TypeError, StorageError) as error:
+        except (OSError, ValueError, StorageError) as error:
             print(f"Error: {error}\nPlease try again.")
 
 
-def main(runtime: ApplicationRuntime):
+def main(runtime: ApplicationRuntime) -> None:
     if len(sys.argv) > 1:
         from .cli import main as run_cli
 

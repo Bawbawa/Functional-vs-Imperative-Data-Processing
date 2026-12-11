@@ -1,9 +1,21 @@
 """Optional analysis at the interactive I/O boundary."""
 
 import json
+from pathlib import Path
+
+import pandas as pd
+
+from application.ports import ChartWriter
+from application.processing import Analysis
+
+from .charts import save_chart
 
 
-def analyze(dataset, analysis):
+def analyze(
+    dataset: pd.DataFrame,
+    analysis: Analysis,
+    chart_writer: ChartWriter = save_chart,
+) -> None:
     if input("\nRun statistical analysis? [y/N]: ").strip().lower() != "y":
         return
     print("Columns:", ", ".join(map(str, dataset.columns)))
@@ -26,10 +38,6 @@ def analyze(dataset, analysis):
         print(frame.to_string(index=False))
         path = input("Save trend chart to a new PNG path (Enter to skip): ").strip()
         if path:
-            from pathlib import Path
-
-            from .charts import save_chart
-
             if Path(path).exists():
                 raise ValueError("Chart output already exists.")
-            save_chart(frame, "period", "total", path, "line")
+            chart_writer(frame, "period", "total", path, "line")
