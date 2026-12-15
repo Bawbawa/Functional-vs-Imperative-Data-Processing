@@ -1,9 +1,17 @@
 # Project 1 submission checklist
 
 Source: supplied “Tasks Ideas”, Concepts of Programming Languages, Fall 2026–2027,
-Task 1, “Functional Data Processing Pipeline”. The PDF has no numerical marking
-rubric and no explicit TA bonus allocation. Visualization is marked optional.
-Full marks cannot be guaranteed without the TA's rubric and your presentation.
+Task 1, “Functional Data Processing Pipeline”. Visualization is marked optional.
+
+## Evaluation sheet (15 marks)
+
+| Criterion | Marks | Evidence |
+|---|---|---|
+| Imperative implementation | 3.5 | `imperative/` processing core |
+| Pure functional implementation | 3.5 | `functional/` processing core (see `comparison.md` on purity) |
+| Strengths & weaknesses PDF (1–2 pages) | 3 | [`strengths-weaknesses.pdf`](strengths-weaknesses.pdf), source `strengths-weaknesses.html` |
+| GUI to run the program | 2 | Web app: `python -m webapp` |
+| Individual evaluation | 3 | Oral; prepare with “Questions everyone on the team should answer” in `comparison.md` |
 
 | PDF requirement | Implemented evidence |
 |---|---|
