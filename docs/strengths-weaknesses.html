@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strengths and Weaknesses of Each Paradigm</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Liberation Serif", "Times New Roman", serif; font-size: 10.2pt;
+         line-height: 1.32; color: #111; margin: 0; }
+  h1 { font-size: 15pt; margin: 0 0 2pt; }
+  .sub { color: #444; font-size: 9.6pt; margin: 0 0 8pt; border-bottom: 1px solid #999; padding-bottom: 5pt; }
+  h2 { font-size: 11.6pt; margin: 9pt 0 3pt; }
+  h3 { font-size: 10.6pt; margin: 6pt 0 2pt; }
+  p { margin: 0 0 5pt; text-align: justify; }
+  ul { margin: 0 0 5pt; padding-left: 15pt; }
+  li { margin: 0 0 2.5pt; text-align: justify; }
+  code { font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 8.8pt; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.4pt; margin: 3pt 0 6pt; }
+  th, td { border: 1px solid #888; padding: 2.5pt 4pt; vertical-align: top; text-align: left; }
+  th { background: #eee; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12pt; }
+  .note { font-size: 9pt; color: #333; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Functional vs. Imperative Data Processing: Strengths and Weaknesses</h1>
+<p class="sub">Concepts of Programming Languages, Fall 2026–2027 · Task 1: Functional Data Processing Pipeline ·
+Python 3 with pandas</p>
+
+<h2>1. What we built</h2>
+<p>One data-processing pipeline is implemented twice over the same input: load CSV/JSON/SQLite →
+standardize → handle missing values → filter → compute columns (arithmetic and grouped growth) →
+aggregate → statistics (mean, median, sample variance), Pearson correlation and a time trend.
+<code>functional/</code> and <code>imperative/</code> each expose
+<code>run_pipeline(dataframe, spec)</code>. File I/O, menus, charts and the web GUI are shared side-effecting
+adapters <em>outside</em> both cores, so the comparison covers only the processing logic. 187 automated tests
+check that both cores return equivalent results (with floating-point tolerance) and that the functional
+core never mutates its inputs.</p>
+
+<table>
+  <tr><th style="width:17%">Step</th><th>Functional core</th><th>Imperative core</th></tr>
+  <tr><td>Filtering</td><td>Boolean masks combined with <code>reduce</code></td>
+      <td>Loop over rows, test each condition, append kept positions</td></tr>
+  <tr><td>Missing values</td><td>Each fill returns a new frame; fills chained with <code>reduce</code></td>
+      <td>Columns filled one by one, in place, on a working copy</td></tr>
+  <tr><td>Aggregation</td><td>Declarative <code>groupby(...).agg</code> expression</td>
+      <td>Dictionaries of running totals, counts, minima and maxima</td></tr>
+  <tr><td>Statistics</td><td><code>mean</code>/<code>median</code>/<code>variance</code> mapped over columns;
+      correlation from tuples of deviations</td>
+      <td>Sort once, then accumulate sums and squared deviations in loops</td></tr>
+  <tr><td>Pipeline</td><td>Named intermediate values, one result expression</td>
+      <td>A <code>working</code> variable updated step by step, result dict filled in</td></tr>
+</table>
+
+<h2>2. Functional paradigm</h2>
+<h3>Strengths in our solution</h3>
+<ul>
+  <li><b>No hidden side effects.</b> Every function is <code>(data, settings) → new data</code>. The caller's
+  DataFrame and configuration are never changed, which our tests check directly. A step can be reused,
+  re-ordered or run twice without corrupting state.</li>
+  <li><b>Easy to test and reason about.</b> The same input always gives the same output, so each step is
+  tested in isolation with small hand-built tables and no setup or teardown of shared state.</li>
+  <li><b>Short, declarative code.</b> Filtering is “AND all condition masks” (<code>reduce</code> over masks),
+  and the batch of fills is a left-to-right <code>reduce</code>. The code says <em>what</em> is computed,
+  close to the specification, and has fewer places for off-by-one or stale-variable bugs.</li>
+  <li><b>Composition.</b> The pipeline is a chain of pure stages (<code>standardize → clean → transform →
+  analyze</code>). Adding a stage is adding a function, and the GUI can profile each stage separately
+  because stages do not share state.</li>
+  <li><b>Fast on large data here.</b> Masks, <code>groupby</code> and <code>shift</code> run inside pandas'
+  compiled loops. In our measurements at 3,200 rows, the functional filter, compute and aggregate stages
+  were about 34×, 10× and 30× faster than the imperative row loops.</li>
+</ul>
+<h3>Weaknesses in our solution</h3>
+<ul>
+  <li><b>Copying costs time and memory.</b> Immutability means every fill returns a full new table:
+  O(f·n·m) time and several copies alive at once. With 20,000 rows × 40 columns, filling 1 → 40 columns
+  took 9 → 293 ms functionally versus 5 → 42 ms imperatively, and peak memory was about 5× the table.</li>
+  <li><b>Purity is by discipline, not enforced.</b> Python and pandas objects are mutable. Nothing in the
+  language stops a “pure” function from mutating its argument. Purity holds at function boundaries
+  because we never mutate inputs (one helper assigns into a private copy it just created), and tests
+  guard it. A language like Haskell would guarantee this.</li>
+  <li><b>Harder to read for some steps.</b> Nested <code>reduce</code>/<code>lambda</code> chains and grouped
+  growth (<code>groupby().shift()</code> on a re-ordered frame, then restoring the original row order) are
+  less obvious to step through in a debugger than an explicit loop.</li>
+  <li><b>Less control over the algorithm.</b> We delegate to library functions. The standard-library
+  <code>statistics.mean/median/variance</code> use exact arithmetic and were slower than the hand-written
+  accumulator loops. Small inputs also pay pandas' fixed per-call overhead.</li>
+</ul>
+
+<h2>3. Imperative paradigm</h2>
+<h3>Strengths in our solution</h3>
+<ul>
+  <li><b>Explicit, step-by-step control.</b> Each algorithm (filter, aggregate, median, variance,
+  correlation) is written out as loops and accumulators, so every intermediate value is visible and
+  easy to trace or debug, and the cost of each line is obvious.</li>
+  <li><b>Memory-efficient updates.</b> Filling missing values in place costs O(n·m + f·n) instead of a full copy
+  per column, which was about 7× faster for 40 filled columns in the measurement above. Aggregation keeps
+  only O(g) dictionaries (g = number of groups), not grouped copies of the data.</li>
+  <li><b>Fine-grained optimisation.</b> Statistics sort each column once and reuse it for median, min and
+  max. Correlation
+  uses two plain loops over the pairs (means, then three running sums) with no intermediate tuples. These plain float loops beat the
+  standard-library statistics functions used by the functional core.</li>
+  <li><b>Familiar and independent of the library.</b> The logic does not depend on knowing pandas' vectorised
+  API. It reads like pseudocode and ports directly to C, Java, or another language.</li>
+</ul>
+<h3>Weaknesses in our solution</h3>
+<ul>
+  <li><b>Mutation must be managed carefully.</b> Cleaning functions deliberately change their argument, so the
+  pipeline must take a defensive <code>dataset.copy(deep=True)</code> to protect the user's data. Forgetting
+  that copy, or reusing a mutated frame, causes bugs that only show up later in the run.</li>
+  <li><b>Hidden order dependence.</b> Results depend on the order in which shared state (<code>working</code>,
+  <code>result</code>, accumulators) is updated. Steps cannot be safely reordered or reused without reading
+  their internals, and tests must check both the returned value and the intended mutation.</li>
+  <li><b>More code, more bug surface.</b> The imperative transform module is about 330 lines against about 245 for
+  the functional one. Index bookkeeping (positions, duplicate labels, restoring row order for growth) is
+  done by hand, which is where subtle bugs hide.</li>
+  <li><b>Slow in Python for large data.</b> Row-by-row loops run in the interpreter. They have the same
+  Big-O as the vectorised version but a much larger constant: 10–34× slower at 3,200 rows for filter,
+  compute and aggregate.</li>
+</ul>
+
+<h2>4. Summary and conclusion</h2>
+<table>
+  <tr><th style="width:24%">Criterion</th><th>Functional</th><th>Imperative</th></tr>
+  <tr><td>Correctness / testability</td><td>Stronger: deterministic, no mutation of inputs</td>
+      <td>Good, but state changes must also be tested</td></tr>
+  <tr><td>Readability</td><td>Concise and declarative; reduce/lambda chains take practice</td>
+      <td>Explicit and familiar; longer, more bookkeeping</td></tr>
+  <tr><td>Speed (large n)</td><td>Faster (vectorised library code)</td>
+      <td>Slower Python loops, same Big-O</td></tr>
+  <tr><td>Memory</td><td>Higher: new copy per step</td><td>Lower: in-place updates</td></tr>
+  <tr><td>Safety of reuse</td><td>High: steps compose freely</td><td>Order-dependent shared state</td></tr>
+</table>
+<p>Neither paradigm wins everywhere. The functional version was safer, shorter and easier to test, and it
+was faster wherever a vectorised library operation existed. It paid for immutability with extra copies,
+asymptotically so for missing-value filling. The imperative version gave precise control and lower memory
+use, at the cost of careful state management, more code and slow interpreted loops. In practice we would
+use a <b>functional core with imperative edges</b>: pure transformations for the data logic (what our
+project does) and controlled mutation only where profiling shows copying is the bottleneck.</p>
+<p class="note">Measurements come from the project's built-in profiler (<code>scripts/compare.py</code> and
+the web app's “Compare paradigms” tab) on Windows, Python 3.14, pandas 3.1. Exact numbers vary by machine
+and input. They compare these two implementations, not the paradigms in general.</p>
+
+</body>
+</html>

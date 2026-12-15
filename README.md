@@ -92,6 +92,7 @@ CSV dates are readable ISO dates.
 | `docs/architecture.md` | Repository boundaries, SOLID, design patterns, and API migration |
 | `docs/comparison.md` | Paradigm explanation and presentation questions |
 | `docs/submission.md` | Requirement mapping, behavior contract, and bonus ideas |
+| `docs/strengths-weaknesses.pdf` | Two-page strengths/weaknesses report (graded deliverable; HTML source beside it) |
 | `docs/changes.md` | Detailed record of what was completed, fixed, and reorganized |
 
 Core entry point: `run_pipeline(dataframe, specification)` in either package's
