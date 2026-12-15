@@ -29,7 +29,7 @@ Use `--help` for all command-line options.
 ## Web app
 
 ```bash
-python -m webapp            # opens http://127.0.0.1:8000/ in your browser
+python -m webapp            # opens http://127.0.0.1:8000/ and serves your network too
 python -m webapp --port 8080 --no-browser
 ```
 
@@ -53,7 +53,9 @@ implementation on the same loaded data and shows:
   See [the comparison notes](docs/comparison.md#complexity-and-measured-cost).
 
 It needs no extra packages (Python's standard `http.server`) and no internet
-connection. It listens on 127.0.0.1 only. Uploaded files go to a private temporary
+connection. By default it listens on all interfaces (0.0.0.0) and accepts any host,
+so other devices on the same network can open the address it prints; use
+`python -m webapp --local-only` to restrict it to 127.0.0.1. Uploaded files go to a private temporary
 folder that is deleted when you stop the server with Ctrl+C.
 
 ## Sources and outputs

@@ -10,6 +10,7 @@ import json
 import math
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -389,7 +390,7 @@ def _column_kind(series: pd.Series, is_numeric) -> str:
     return "text"
 
 
-def make_handler(app: WebApplication) -> type[BaseHTTPRequestHandler]:
+def make_handler(app: WebApplication, allow_any_host: bool = False) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "DataPipelineWeb/1.0"
 
@@ -413,13 +414,15 @@ def make_handler(app: WebApplication) -> type[BaseHTTPRequestHandler]:
             self._send(status, body, "application/json; charset=utf-8")
 
         def _is_local_host(self) -> bool:
+            if allow_any_host:
+                return True
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             return host in _LOCAL_HOSTS
 
         def _is_same_origin(self) -> bool:
             # Browsers send Origin on cross-site POSTs; refuse other sites' pages.
             origin = self.headers.get("Origin")
-            if origin is None:
+            if origin is None or allow_any_host:
                 return True
             return (urlparse(origin).hostname or "") in _LOCAL_ORIGIN_HOSTS
 
@@ -503,21 +506,47 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def create_server(app: WebApplication, host: str = "127.0.0.1", port: int = 8000) -> _Server:
-    return _Server((host, port), make_handler(app))
+def create_server(
+    app: WebApplication,
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    allow_any_host: bool = False,
+) -> _Server:
+    """Local-only by default; allow_any_host serves other devices on the network."""
+    return _Server((host, port), make_handler(app, allow_any_host))
 
 
-def serve(app: WebApplication, host: str = "127.0.0.1", port: int = 8000, open_browser=True):
+def _lan_address() -> str | None:
+    """This machine's address on the local network (no packets are sent)."""
     try:
-        server = create_server(app, host, port)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 80))
+            return probe.getsockname()[0]
+    except OSError:
+        return None
+
+
+def serve(
+    app: WebApplication,
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    open_browser=True,
+    allow_any_host: bool = False,
+):
+    try:
+        server = create_server(app, host, port, allow_any_host)
     except OSError as error:
         app.store.close()
         raise SystemExit(
             f"Cannot listen on {host}:{port} ({error.strerror or error}). "
             "Is the app already running? Choose another port with --port 8080."
         ) from None
-    url = f"http://{host}:{server.server_port}/"
+    all_interfaces = host in ("0.0.0.0", "::", "")
+    url = f"http://{'127.0.0.1' if all_interfaces else host}:{server.server_port}/"
     print(f"Data pipeline web app running at {url}")
+    lan = _lan_address() if all_interfaces else None
+    if lan:
+        print(f"On your network: http://{lan}:{server.server_port}/")
     print("Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()

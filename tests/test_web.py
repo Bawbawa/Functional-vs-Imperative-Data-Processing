@@ -281,6 +281,20 @@ def test_http_routes(app):
         server.server_close()
 
 
+def test_any_host_mode_serves_other_devices(app):
+    server = create_server(app, port=0, allow_any_host=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    lan = {"Host": "192.168.1.20:8000", "Origin": "http://192.168.1.20:8000"}
+    try:
+        assert _request(base, "/", headers={"Host": "192.168.1.20:8000"})[0] == 200
+        assert _request(base, "/api/sample", {"name": "sales.csv"}, headers=lan)[0] == 200
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_settings_that_do_not_fit_the_data_are_client_errors(app):
     source = app.add_sample({"name": "sales.csv"})
     bad_specs = [

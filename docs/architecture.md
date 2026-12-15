@@ -127,7 +127,8 @@ same step through `process_dataset(..., style)`, so a `--config` file with
 with the message; elsewhere `TypeError` is still left uncaught so real bugs surface.
 Results are converted to strict JSON (NaN and infinity
 become `null`, dates become ISO strings). The server uses only the standard
-library, binds to 127.0.0.1, rejects foreign `Host` headers, and stores uploads
+library, binds to 0.0.0.0 and accepts any host by default (`--local-only` binds to
+127.0.0.1 and rejects foreign `Host`/`Origin` headers), and stores uploads
 in a temporary folder removed at shutdown. The request handlers are plain methods,
 so `tests/test_web.py` exercises them both directly and over real HTTP.
 
