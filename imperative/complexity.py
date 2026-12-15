@@ -43,7 +43,8 @@ COMPLEXITY = {
     },
     "statistics": {
         "technique": "sorted() the values, then accumulator loops for the sum and the "
-        "squared deviations; the median is read from the sorted list.",
+        "squared deviations; the median and quartiles are read from the sorted list "
+        "by index (with linear interpolation for quartiles).",
         "time": "O(s·n log n): sorting",
         "space": "O(n): the sorted list",
     },

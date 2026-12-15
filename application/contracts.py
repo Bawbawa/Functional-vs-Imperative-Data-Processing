@@ -10,7 +10,10 @@ class ColumnSummary(TypedDict):
     mean: float | None
     median: float | None
     variance: float | None
+    std_dev: float | None
     min: float | None
+    p25: float | None
+    p75: float | None
     max: float | None
 
 

@@ -1,20 +1,32 @@
 """Pure statistical analysis using expressions and immutable intermediate values."""
 
 from math import sqrt
-from statistics import mean, median, variance
+from statistics import mean, median, quantiles, stdev, variance
 
 import pandas as pd
 
 from common.validation import numeric_pairs, numeric_values, trend_rows
 
 
+def _quartiles(values):
+    """First and third quartile with linear interpolation; None when empty."""
+    if not values:
+        return None, None
+    first, _, third = quantiles(values, n=4, method="inclusive")
+    return first, third
+
+
 def _summary(values):
+    p25, p75 = _quartiles(values)
     return {
         "count": len(values),
         "mean": mean(values) if values else None,
         "median": median(values) if values else None,
         "variance": variance(values) if len(values) > 1 else None,
+        "std_dev": stdev(values) if len(values) > 1 else None,
         "min": min(values) if values else None,
+        "p25": p25,
+        "p75": p75,
         "max": max(values) if values else None,
     }
 

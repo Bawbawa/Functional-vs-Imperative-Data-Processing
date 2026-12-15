@@ -599,7 +599,7 @@ function stageDefs() {
     },
     {
       id: "analyze", title: "Analyze", on: analyzeParts.length > 0, summary: analyzeParts.join("; ") || "Off",
-      hint: "Mean, median and variance, a correlation, and a trend over time (the line chart).",
+      hint: "Mean, median, variance, standard deviation and quartiles, a correlation, and a trend over time (the line chart).",
       body: () => [
         h("span", { class: "field-label" }, "Statistics for"),
         h("div", { class: "checks" }, numeric.map((name) => checkbox(`stat-${name}`, name, an.columns.includes(name), (v) => {
@@ -1333,7 +1333,7 @@ const DIFFERENCES = [
   ["Filter rows", "Boolean masks combined with reduce", "for loop over rows, keeps matching positions"],
   ["Missing values", "reduce over columns; copies the table each time", "Fills each column in place"],
   ["Aggregate", "groupby expression", "Dictionaries of totals, counts, min, max"],
-  ["Statistics", "statistics.mean / median / variance", "sorted() and running sums"],
+  ["Statistics", "statistics.mean / median / variance / stdev / quantiles", "sorted(), running sums and index interpolation"],
   ["Cost", "High fixed cost per call, tiny per row (compiled pandas)", "No fixed cost, high per row (Python loop)"],
   ["Faster on", "Larger data (from about 100 rows)", "Tiny data; filling missing values"],
 ];
@@ -1477,9 +1477,9 @@ function renderResult(result) {
 
   const summary = Object.entries(r.summary);
   if (summary.length) {
-    const metrics = ["count", "mean", "median", "variance", "min", "max"];
+    const metrics = ["count", "mean", "median", "variance", "std_dev", "min", "p25", "p75", "max"];
     out.push(h("div", { class: "panel" }, h("h2", {}, "Statistics"),
-      h("p", { class: "sub" }, "Sample variance (n−1). Missing and infinite values are ignored."),
+      h("p", { class: "sub" }, "Sample variance and standard deviation (n−1); p25/p75 are the quartiles (linear interpolation). Missing and infinite values are ignored."),
       dataTable({ columns: ["column", ...metrics], rows: summary.map(([name, m]) => [name, ...metrics.map((k) => m[k])]) })));
   }
 

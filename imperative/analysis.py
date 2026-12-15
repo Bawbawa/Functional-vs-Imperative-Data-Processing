@@ -7,6 +7,20 @@ import pandas as pd
 from common.validation import numeric_pairs, numeric_values, trend_rows
 
 
+def _percentile(sorted_values, fraction):
+    """Linear interpolation between the two closest ranks of a sorted list."""
+    count = len(sorted_values)
+    if count == 0:
+        return None
+    position = fraction * (count - 1)
+    lower = int(position)
+    upper = lower + 1
+    if upper >= count:
+        return sorted_values[lower]
+    weight = position - lower
+    return sorted_values[lower] + (sorted_values[upper] - sorted_values[lower]) * weight
+
+
 def summarize(dataset, columns):
     """Sample variance (n-1); undefined statistics are None; ignore nonfinite values."""
     result = {}
@@ -25,12 +39,20 @@ def summarize(dataset, columns):
         squared = 0.0
         for value in values:
             squared += (value - average) ** 2
+        sample_variance = None
+        standard_deviation = None
+        if count > 1:
+            sample_variance = squared / (count - 1)
+            standard_deviation = sqrt(sample_variance)
         result[column] = {
             "count": count,
             "mean": average,
             "median": middle,
-            "variance": squared / (count - 1) if count > 1 else None,
+            "variance": sample_variance,
+            "std_dev": standard_deviation,
             "min": values[0] if count else None,
+            "p25": _percentile(values, 0.25),
+            "p75": _percentile(values, 0.75),
             "max": values[-1] if count else None,
         }
     return result

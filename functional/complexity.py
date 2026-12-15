@@ -41,7 +41,7 @@ COMPLEXITY = {
         "space": "O(n + g): group codes for every row",
     },
     "statistics": {
-        "technique": "statistics.mean, median and variance over a tuple of the column's "
+        "technique": "statistics.mean, median, variance, stdev and quantiles over a tuple of the column's "
         "values. The statistics module uses exact arithmetic, so it is slow per value.",
         "time": "O(s·n log n): median sorts",
         "space": "O(n)",
