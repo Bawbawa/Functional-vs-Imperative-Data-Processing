@@ -140,3 +140,4 @@ hardware; they do not prove one paradigm is universally faster.
 For formatting and linting: `pip install ruff`, then `ruff check .` and
 `ruff format --check .`. `requirements-lock.txt` records the exact environment
 used for verification; `requirements.txt` allows compatible Python versions.
+Updated README documentation and project structure
